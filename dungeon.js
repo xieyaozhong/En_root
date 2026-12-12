@@ -186,6 +186,18 @@
     if(!window.DungeonCombatArts?.select(run,id))return;
     schoolSignature='';renderSchools();tone('cast');persist();
   }
+  function paintPortraits(root) {
+    (root || document).querySelectorAll('canvas[data-portrait]').forEach(canvas => {
+      if(canvas.dataset.painted)return;canvas.dataset.painted='1';
+      const ctx=canvas.getContext('2d'),id=canvas.dataset.portrait;if(!ctx)return;
+      ctx.imageSmoothingEnabled=false;ctx.save();ctx.translate(canvas.width/2,canvas.height-3);ctx.scale(.4,.4);
+      const pose={time:0,phase:0,moving:0,facingX:1,facingY:.25,mode:'idle',still:true};
+      if(id==='lumina'||id==='player')window.DungeonCharacter?.draw(ctx,pose,id);
+      else window.DungeonEnemyCharacter?.draw(ctx,pose,{id,npcId:id,sprite:id,kind:'npc'});
+      ctx.restore();
+    });
+  }
+  function portraitCanvas(id) { return '<canvas class="companion-portrait" data-portrait="'+esc(id)+'" width="46" height="46" aria-hidden="true"></canvas>'; }
   function renderParty() {
     const companions=run?Engine.normalizeCompanions(run):[],fallen=run?.fallenCompanions || [];
     const key=JSON.stringify({party:companions.map(c=>[c.id,c.hp,c.maxHp,c.behavior,c.morale]),dead:fallen.length});
@@ -198,12 +210,13 @@
         const percent=Math.max(0,Math.min(100,Math.round(100*(c.hp ?? c.maxHp ?? 1)/Math.max(1,c.maxHp || 1))));
         const behavior=labels[c.behavior] || '護衛';
         return '<span class="party-member" data-role="'+esc(c.role)+'" data-behavior="'+esc(c.behavior||'protect')+'" title="'+esc((c.trait||'')+' · '+behavior+' · 士氣 '+Math.round(c.morale ?? 75))+'">'+
-          '<span class="companion-glyph">'+icon(npcIcons[c.id] || 'companion')+'</span>'+
+          '<span class="companion-glyph">'+portraitCanvas(c.id)+'</span>'+
           '<span class="party-name">'+esc(c.name.split('・').pop())+'</span>'+
           '<small>'+esc(roles[c.role]||'同行')+' · '+esc(behavior)+' '+Math.round(c.hp ?? c.maxHp ?? 0)+'/'+(c.maxHp||'?')+'</small>'+
           '<span class="companion-hp"><i style="--hp:'+percent+'%"></i></span></span>';
       }).join('');
       $('partyStrip').innerHTML='<span class="party-label">同行 '+companions.length+'/4</span>'+members+(fallen.length?'<span class="party-fallen">✝ 本趟陣亡 '+fallen.length+'</span>':'');
+      paintPortraits($('partyStrip'));
     }
     renderSchools();
   }
@@ -993,7 +1006,7 @@
       return '<article class="bag-entry'+(curse?' cursed':'')+'"><span class="bag-symbol">'+esc(item.icon||detail.icon||'✧')+'</span><div class="bag-info"><b>'+esc(detail.name||item.id)+'</b><small>'+esc(detail.description||'自動生效的遺物')+'</small></div>'+(curse?'<span class="bag-count">詛咒</span>':'')+'</article>';
     }).join('');
     const itemEntries=items.map(item=>'<article class="bag-entry"><span class="bag-symbol">'+icon(itemIcons[item.id]||'bag')+'</span><div class="bag-info"><b>'+esc(item.name||item.id)+'</b><small>'+esc(item.description||'冒險消耗品')+'</small></div><span class="bag-count">×'+Math.max(0,Number(item.count)||0)+'</span></article>').join('');
-    const partyEntries=companions.map(c=>'<article class="bag-entry"><span class="bag-symbol">'+icon(npcIcons[c.id]||'companion')+'</span><div class="bag-info"><b>'+esc(c.name||c.id)+'</b><small>'+esc(c.trait||'同行旅伴')+' · '+esc(window.DungeonCompanionAI?.LABELS[c.behavior]||'護衛')+' · HP '+Math.round(c.hp??c.maxHp??0)+'/'+Math.round(c.maxHp||0)+'</small></div></article>').join('');
+    const partyEntries=companions.map(c=>'<article class="bag-entry"><span class="bag-symbol">'+portraitCanvas(c.id)+'</span><div class="bag-info"><b>'+esc(c.name||c.id)+'</b><small>'+esc(c.trait||'同行旅伴')+' · '+esc(window.DungeonCompanionAI?.LABELS[c.behavior]||'護衛')+' · HP '+Math.round(c.hp??c.maxHp??0)+'/'+Math.round(c.maxHp||0)+'</small></div></article>').join('');
     const cardTitle=esc(card.word||'未選擇'),zh=esc(card.zh||''),rarity=esc(card.rarity||'N');
     const stats='<div class="bag-overview"><div class="bag-stat"><b>'+relics.length+'</b><small>已裝備遺物</small></div><div class="bag-stat"><b>'+items.reduce((sum,item)=>sum+(Number(item.count)||0),0)+'</b><small>消耗品數量</small></div><div class="bag-stat"><b>'+Math.round(run.player?.gold||0)+'</b><small>持有金幣</small></div></div>';
     return stats+'<h3 class="bag-head">'+icon('spell')+' 本命卡片與戰鬥流派</h3>'+
@@ -1012,7 +1025,7 @@
     inventoryResume=!!navigable()&&!paused;
     if(chanting)setChant(false);
     paused=true;syncPause();if(run)renderSidebar();
-    $('inventoryContents').innerHTML=inventoryMarkup();
+    $('inventoryContents').innerHTML=inventoryMarkup();paintPortraits($('inventoryContents'));
     dialog.showModal();
   }
   function closeInventory(){if($('inventoryDialog')?.open)$('inventoryDialog').close();}

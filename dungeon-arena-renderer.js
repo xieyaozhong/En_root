@@ -800,9 +800,9 @@
       this.actorMarker(c,actor,'ally');
       const modern=id==='lumina'?typeof window.DungeonCharacter?.draw==='function':!!window.DungeonEnemyCharacter?.supports(id),space=this.actorContext?.space;
       const pose=modern?this.actorPose('companion:'+String(actor.id||id),actor,{effects:(space?.effects||[]).filter(e=>e.kind==='companion-cast'&&e.npcId===id)}):null;
-      c.save();c.translate(Math.round(x),Math.round(y));if(!modern)c.scale(.52,.52);this.npc(c,id,p,t,still,false,1,pose);c.restore();
+      c.save();c.translate(Math.round(x),Math.round(y));c.scale(modern?.9:.52,modern?.9:.52);this.npc(c,id,p,t,still,false,1,pose);c.restore();
       const name=String(actor.name||({lantern:'路米',echo:'伊可',sentinel:'折鋒',lumina:'露米娜'}[id]||'同行者')).split('・').pop();
-      c.save();c.font='bold 11px sans-serif';c.textAlign='center';c.fillStyle=color;c.fillText('◆ '+name,x,y+24);
+      c.save();c.font='bold 11px sans-serif';c.textAlign='center';const label='◆ '+name,lw=label.length*12+14;c.globalAlpha=.82;box(c,x-lw/2,y+13,lw,16,'#101a28');c.globalAlpha=1;c.fillStyle=color;c.fillText(label,x,y+25);
       const ratio=clamp(val(actor.hp,val(actor.maxHp,1))/Math.max(1,val(actor.maxHp,1)),0,1);
       box(c,x-24,y+29,48,5,'#131b27');box(c,x-23,y+30,46*ratio,3,ratio<.32?'#ff7d92':ratio<.65?'#ffd18e':'#9ee4ca');
       const state=String(actor.behavior||'protect'),statuses={lost:'走失',explore:'探索',wander:'閒晃',panic:'驚慌',retreat:'撤退',return:'歸隊',flank:'側襲'};
@@ -941,7 +941,7 @@
         stroke(c,29,-7,29,-47,'#af92c7',4);gem(c,29,-58,18,'#d8bded');gem(c,29,-58,12,'#779bc1');stroke(c,24,-52,33,-64,'#e3e7ff',2);
         poly(c,[[-39,-46],[-25,-49],[-22,-28],[-36,-25]],'#d4caee');stroke(c,-35,-39,-28,-40,'#8373ad',2);stroke(c,-34,-33,-27,-34,'#8373ad',2);
       }else if(id==='lumina'){
-        if(modern)window.DungeonCharacter.draw(c,pose,'lumina');else this.lumina(c,t,still,boss);
+        if(modern)window.DungeonCharacter.draw(c,{...pose,boss,phase},'lumina');else this.lumina(c,t,still,boss);
       }else if(id==='sentinel'){
         // Folded paper armour, a square shield and gold seams give a crisp outline.
         poly(c,[[-24,-12],[-19,-48],[0,-57],[20,-47],[25,-12]],'#d5c99b');

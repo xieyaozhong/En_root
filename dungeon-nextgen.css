@@ -44,3 +44,6 @@
  .touch-layout.in-run .action-panel{grid-row:5}
 }
 @media(prefers-reduced-motion:reduce){.school-bar .school-choice,.party-member .companion-hp>i{transition:none}}
+
+.companion-portrait{width:38px;height:38px;display:block;image-rendering:pixelated;border-radius:8px;background:radial-gradient(circle at 50% 35%,#2c4250,#16222e 72%);border:1px solid #46606e}
+.bag-symbol .companion-portrait{width:42px;height:42px}

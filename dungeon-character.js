@@ -11,14 +11,14 @@
   const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const PALETTES = {
     player: {
-      outline:'#131c31', deep:'#1c2a42', coat:'#2a435d', fold:'#385c72', edge:'#558a96',
-      lining:'#397e88', liningLight:'#6ec7c7', ivory:'#e9e5d1', ivoryShade:'#b6bdba',
+      outline:'#131c31', deep:'#1c2a42', coat:'#24506e', fold:'#2f7391', edge:'#6fb6c4',
+      lining:'#1f9e9a', liningLight:'#7fe8d8', ivory:'#e9e5d1', ivoryShade:'#b6bdba',
       gold:'#c99d59', goldLight:'#f3dca0', hair:'#c5d3dc', hairShade:'#829aaa', hairLight:'#edf5ed',
       skin:'#f2d6bd', skinShade:'#c99889', eye:'#356977', glow:'#a6f3e6', leather:'#38404b'
     },
     lumina: {
-      outline:'#232035', deep:'#302e4b', coat:'#444766', fold:'#676b86', edge:'#9496aa',
-      lining:'#b47891', liningLight:'#ecc0c9', ivory:'#f2e7d6', ivoryShade:'#c3b9be',
+      outline:'#232035', deep:'#302e4b', coat:'#51406e', fold:'#75588f', edge:'#b49ac4',
+      lining:'#d96f9e', liningLight:'#ffc4d8', ivory:'#f2e7d6', ivoryShade:'#c3b9be',
       gold:'#cda574', goldLight:'#f9dfad', hair:'#e5c7d4', hairShade:'#ac8aa6', hairLight:'#fff0e7',
       skin:'#f8d7c5', skinShade:'#ce9d9d', eye:'#83597d', glow:'#f9ccdc', leather:'#58465c'
     }
@@ -131,7 +131,7 @@
     const mark = (x,y,w,h,color) => { const at=B(x,y); box(c,at[0],at[1],w,h,color); };
     c.save();
     try {
-      c.scale(mirror,1);
+      const heroScale=pose.boss?1.3:1.16;c.scale(mirror*heroScale*1.12,heroScale);
       // Feet alternate lift and reach while the knees bend independently.
       const rearHip=B(-4,-28), frontHip=B(5,-28);
       const rearAnkle = fallen ? [mix(-4,-8,fall),-fall] : [dash ? -13 : -4-stride*8, -otherStep*6*movement-(dash?5:0)];
@@ -199,13 +199,18 @@
       if (!back) {
         shape([[headX-6,hy-5],[headX+5,hy-6],[headX+7,hy-2],[headX+7,hy+5],[headX+3,hy+9],[headX-3,hy+7],[headX-6,hy+2]],p.skinShade);
         shape([[headX-4,hy-5],[headX+4,hy-5],[headX+6,hy],[headX+6,hy+5],[headX+2,hy+7],[headX-3,hy+5]],p.skin);
+        const blink=!still&&!hurt&&(time%3.7)<.12;
         if (profile) {
-          mark(headX+3,hy+1,3,2,p.outline);mark(headX+4,hy+1,1,2,p.eye);mark(headX+4,hy,1,1,p.hairLight);
-          mark(headX+7,hy+3,2,2,p.skin);mark(headX+3,hy+6,2,1,p.skinShade);
+          mark(headX+2,hy-1,4,1,p.hairShade);
+          if(blink)mark(headX+3,hy+2,3,1,p.outline);
+          else{mark(headX+3,hy+1,3,3,'#fffaf0');mark(headX+4,hy+1,2,3,p.eye);mark(headX+5,hy+1,1,1,'#ffffff');}
+          mark(headX+7,hy+3,2,2,p.skin);mark(headX+3,hy+6,3,1,p.skinShade);mark(headX+1,hy+5,3,2,lumina?'#f0a8bc':'#e8a58f');
         } else {
-          mark(headX-3,hy+1,2,2,p.eye);mark(headX+3,hy+1,2,2,p.eye);
-          mark(headX-3,hy,1,1,p.hairLight);mark(headX+3,hy,1,1,p.hairLight);
-          mark(headX,hy+6,2,1,p.skinShade);
+          mark(headX-4,hy-1,3,1,p.hairShade);mark(headX+2,hy-1,3,1,p.hairShade);
+          if(blink){mark(headX-4,hy+2,3,1,p.outline);mark(headX+2,hy+2,3,1,p.outline);}
+          else{for(const ex of[-4,2]){mark(headX+ex,hy+1,3,3,'#fffaf0');mark(headX+ex+1,hy+1,2,3,p.eye);mark(headX+ex+2,hy+1,1,1,'#ffffff');}}
+          mark(headX,hy+4,1,2,p.skinShade);mark(headX-1,hy+7,3,1,p.skinShade);
+          mark(headX-6,hy+5,3,2,lumina?'#f0a8bc':'#e8a58f');mark(headX+4,hy+5,3,2,lumina?'#f0a8bc':'#e8a58f');
         }
       }
       // Swept, separately layered locks move less at the roots than at the tips.
@@ -234,7 +239,12 @@
       shape([[-5,-79],[0,-81],[4,-79],[2,-76],[-7,-71]],p.fold);
       shape([[-9,-71],[10,-72],[12,-70],[-9,-69]],p.lining);
       shape([[-15+hatSway,-68],[-7,-67],[5,-66],[15+hatSway,-68],[13+hatSway,-66],[4,-65],[-8,-66]],p.gold);
-      const hatStar=B(back?-5:7,-71); star(c,hatStar[0],hatStar[1],3,p.goldLight);
+      shape([[-7,-50],[7,-50],[9,-46],[0,-43],[-9,-46]],lumina?'#d96f9e':'#1f9e9a');
+      shape([[-7,-50],[0,-48],[-2,-44],[-9,-46]],lumina?'#ffc4d8':'#7fe8d8');
+      const hatStar=B(back?-5:7,-71);
+      if(lumina&&!back){star(c,hatStar[0],hatStar[1],4,p.goldLight);const cres=B(7,-71);shape([[cres[0]+2,cres[1]-4],[cres[0]-2,cres[1]],[cres[0]+2,cres[1]+4],[cres[0]+4,cres[1]]],p.coat);}
+      else star(c,hatStar[0],hatStar[1],3,p.goldLight);
+      if(pose.boss){const halo=B(0,-66);c.save();c.globalAlpha*=.85;c.strokeStyle=p.glow;c.lineWidth=2;c.beginPath();c.ellipse(halo[0],halo[1]-8,17,7,-.25,0,TAU);c.stroke();for(let i=0;i<5;i++){const a=i*TAU/5+(still?0:time*.8);star(c,halo[0]+Math.cos(a)*17,halo[1]-8+Math.sin(a)*7,3,p.goldLight);}c.restore();}
       if(lumina) {
         shape([[-8,-74],[-13,-78],[-12,-74],[-17,-74],[-12,-71]],p.liningLight);
         mark(-10,-76,2,2,p.hairLight);

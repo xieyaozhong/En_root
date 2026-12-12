@@ -12,21 +12,21 @@
   const KNOWN=new Set([...NPC,'thorn','spore','witch','prism','king','hollow','astral','cometqueen','constellation',
     'slime','moth','mushroom','wisp','knight','eye','shade','golem','raven','stardust','starling','astrolabe','spider','skeleton']);
   const PALETTES={
-    merchant:['#463541','#8f685b','#c99c72','#f7dc98','#e6c096'],healer:['#283e40','#61947a','#9ac9a2','#ecddab','#e6c4a3'],
-    smith:['#282c40','#70778a','#afb9c5','#ffc891','#d2ae98'],cartographer:['#292840','#6c7398','#b1accc','#e9d6a2','#e7c9b4'],
-    ferryman:['#172c40','#4d7887','#86afbb','#c8eddf','#a3c8cd'],lantern:['#214652','#5aa899','#a4e1c4','#edffca','#d8e7c8'],
-    echo:['#35264f','#8a77b3','#c9b4df','#efe2ff','#efd2b8'],sentinel:['#4e4939','#aaa073','#e2d0a0','#fff0ba','#e9dcad'],
-    thorn:['#293b32','#6e5a45','#a18b61','#c4f3ac','#d0d79c'],spore:['#283b34','#5e8061','#acc88a','#f1e9b0','#d9d2a9'],
-    witch:['#211e39','#635282','#aa93bd','#dac3ff','#e6d6c7'],prism:['#263248','#658aab','#b4d7e2','#f5ddff','#d8d4f3'],
-    king:['#2b2036','#70485f','#b97c91','#ffe1aa','#d7a9ad'],hollow:['#242837','#6a656f','#b59b7c','#f0d5a7','#cabda6'],
-    astral:['#293c51','#718da7','#cad8d8','#fff1cc','#d5c7dd'],cometqueen:['#38243e','#9d6689','#e0aac0','#ffe3bc','#f3d3bf'],
-    constellation:['#222d4a','#697b9d','#bdcce4','#ffdcf2','#ecdee8'],knight:['#252b40','#778097','#b8c2c9','#f6d9a2','#d7d6ca'],
-    golem:['#27243a','#5f596e','#9e849b','#ffb4a9','#c4a29b'],shade:['#211e36','#625978','#a09abd','#cfc9ff','#c4bbd9'],
-    slime:['#193b3d','#39766d','#83bba0','#ceefb1','#b6e4be'],moth:['#312b44','#786491','#c4adcb','#f4d4bd','#d8c4cf'],
-    mushroom:['#3b2b39','#8f596b','#d8999b','#f6ddac','#dfcdb1'],wisp:['#253e4a','#5a9ba5','#b8e0d9','#eeffcf','#c2e6d8'],
-    eye:['#402c44','#a36a89','#dca2bc','#ffd8bf','#e5cdd0'],raven:['#1f263c','#495776','#8a9bb2','#e4d4a8','#c4bead'],
-    stardust:['#332d50','#8b78a2','#d2b5d5','#fff0bf','#ded0de'],starling:['#243c4c','#5f8ca7','#b5d4df','#ffebbd','#d0dfdd'],
-    astrolabe:['#35333e','#91866e','#d9c299','#fff3c5','#c4b59b'],spider:['#382b3f','#8d657e','#c998ab','#efc194','#dcc5bd'],
+    merchant:['#463541','#a97a52','#e0aa6e','#ffe9a8','#e6c096'],healer:['#283e40','#4fae7d','#a8e6b0','#f4ffd0','#e6c4a3'],
+    smith:['#282c40','#8a93ad','#c9d4e2','#ffc891','#d2ae98'],cartographer:['#292840','#7d84c4','#c4c2ec','#ffe9b0','#e7c9b4'],
+    ferryman:['#172c40','#3f93ad','#9fd8e8','#d8fff0','#a3c8cd'],lantern:['#214652','#3ec9a7','#b8ffd8','#f4ffd0','#d8e7c8'],
+    echo:['#35264f','#a888d9','#dec8ff','#f4eaff','#efd2b8'],sentinel:['#4e4939','#c9b678','#f2e2ac','#fff3c0','#e9dcad'],
+    thorn:['#293b32','#7d9a52','#b8d47e','#d8ffb0','#d0d79c'],spore:['#283b34','#6fae6a','#c4e69a','#fff3b0','#d9d2a9'],
+    witch:['#211e39','#7d63b8','#c4a8e8','#ecd8ff','#e6d6c7'],prism:['#263248','#5fa8d4','#bfeaff','#ffe8ff','#d8d4f3'],
+    king:['#2b2036','#a34d72','#e09ab2','#ffe9aa','#d7a9ad'],hollow:['#242837','#8a7a5f','#d9bd8a','#fff0c0','#cabda6'],
+    astral:['#293c51','#5f9ec9','#cfeaff','#fff3cc','#d5c7dd'],cometqueen:['#38243e','#c97ba8','#f2c0d8','#ffe9bc','#f3d3bf'],
+    constellation:['#222d4a','#7d94c9','#cfe0ff','#ffe0f6','#ecdee8'],knight:['#252b40','#93a3bd','#d4e2ec','#ffe9a2','#d7d6ca'],
+    golem:['#27243a','#7d6a8a','#c4a8c9','#ffc4a9','#c4a29b'],shade:['#211e36','#6a5fa8','#b8a8e8','#e0d8ff','#c4bbd9'],
+    slime:['#193b3d','#2fae8a','#9fe8b8','#e0ffb8','#b6e4be'],moth:['#312b44','#9a7fc4','#e0c8f2','#ffe9c4','#d8c4cf'],
+    mushroom:['#3b2b39','#c46a82','#f2b0b2','#ffe9ac','#dfcdb1'],wisp:['#253e4a','#4fc4d4','#c8f4ec','#f4ffd0','#c2e6d8'],
+    eye:['#402c44','#c97ba8','#f2c0d8','#ffe9bf','#e5cdd0'],raven:['#1f263c','#5f74a8','#a8bde0','#ffe9a8','#c4bead'],
+    stardust:['#332d50','#a888c9','#ecc8f2','#fff3bf','#ded0de'],starling:['#243c4c','#4fa8c9','#c4ecf4','#fff3bd','#d0dfdd'],
+    astrolabe:['#35333e','#b89a5f','#ecd09a','#fff6c5','#c4b59b'],spider:['#382b3f','#8d657e','#c998ab','#efc194','#dcc5bd'],
     skeleton:['#302d3e','#9c929d','#d9d0c1','#fae5b7','#d8cbb4'],
     default:['#243346','#638395','#b1cbd0','#e6edbf','#d2d6c1']
   };
@@ -49,7 +49,7 @@
     const mid=[mix(a[0],b[0],.52),mix(a[1],b[1],.52)];gem(c,...mid,Math.max(2,width*.22),p.gold);
   }
   function disk(c,x,y,r,color){for(let yy=-r;yy<r;yy+=2){const xx=Math.sqrt(Math.max(0,r*r-yy*yy));box(c,x-xx,y+yy,xx*2,2,color);}}
-  function eye(c,x,y,p,angry=true){box(c,x-3,y-2,7,5,p.ink);box(c,x-2,y-1,5,2,angry?p.glow:p.dark);box(c,x+1,y-1,1,2,'#fff4de');}
+  function eye(c,x,y,p,angry=true){box(c,x-3,y-2,7,5,p.ink);box(c,x-2,y-1,5,3,'#fffaf0');box(c,x-1,y-1,3,3,angry?p.glow:p.dark);box(c,x,y-1,1,3,p.ink);box(c,x+1,y-1,1,1,'#ffffff');}
   function motion(pose){
     const action=pose.action||{},stage=action.stage||'',q=clamp(n(action.progress),0,1),still=!!pose.still;
     const moving=still?0:clamp(n(pose.moving),0,1),phase=still?0:n(pose.phase),time=still?0:n(pose.time);
@@ -174,6 +174,8 @@
     if(boss&&NPC.has(id)){
       // Challenge regalia is absent from the peaceful encounter's silhouette.
       for(const s of[-1,1]){
+        poly(c,[B(s*12,-58),B(s*40,-76),B(s*44,-30),B(s*30,-38),B(s*36,-14),B(s*16,-24)],p.dark);
+        seg(c,B(s*18,-56),B(s*38,-68),2,p.glow);gem(c,...B(s*36,-40),4,p.glow);
         const q=B(s*26,-53);poly(c,[[q[0]-s*7,q[1]+8],[q[0]+s*4,q[1]-8],[q[0]+s*13,q[1]+4],[q[0]+s*8,q[1]+15]],p.ink);seg(c,[q[0]-s*4,q[1]+6],[q[0]+s*5,q[1]-4],3,p.gold);rune(c,q[0]+s*5,q[1]+7,4,p,s+1);
       }
     }
@@ -277,11 +279,22 @@
     if(id==='hollow'){
       const q=B(0,-29);poly(c,[[q[0]-12,q[1]-16],[q[0]+12,q[1]-16],[q[0]+20,q[1]+12],[q[0]-20,q[1]+12]],'#9a866b');seg(c,[q[0]-21,q[1]+12],[q[0]+21,q[1]+12],4,'#d7bb83');const swing=(m.coil*-5+m.release*11+m.flutter);joint(c,[q[0],q[1]-8],[q[0]+swing*.5,q[1]+6],[q[0]+swing,q[1]+18],3,p);disk(c,q[0]+swing,q[1]+18,4,p.glow);
     }
+    if(id==='shade'){for(const s of[-1,1])poly(c,[B(s*6,-30),B(s*20,-24),B(s*(17+m.flutter),-1),B(s*7,-8)],p.dark);poly(c,[B(-12,-28),B(12,-28),B(8+m.flutter,0),B(0,-7),B(-8+m.flutter,0)],p.body);rune(c,...B(0,-18),5,p,2);}
+    if(id==='golem'){for(let i=0;i<3;i++){seg(c,B(-12+i*9,-46),B(-8+i*8,-30),2,p.glow);gem(c,...B(-10+i*9,-38),3,p.glow);}}
+    seg(c,B(-wide+2,-50),B(-wide+4,hem-3),2,p.edge);
     tailoring(c,id,m,p,actor.boss,wide,hem);
     // The skull/face is independent of the robe and arms, with side/back views.
     const hx=head[0]+m.release*2-m.stagger*4,hy=head[1]+m.coil*2+m.stagger*3;
     box(c,hx-11,hy-10,23,23,p.ink);box(c,hx-9,hy-9,19,18,m.back?p.body:p.skin);box(c,hx+6,hy-7,4,16,p.dark);
-    if(!m.back){eye(c,hx-5,hy,p,!!actor.boss);eye(c,hx+5,hy,p,!!actor.boss);box(c,hx-2,hy+7,5,1,p.dark);}
+    box(c,hx-9,hy-9,3,18,p.edge);
+    if(!m.back){
+      const blink=!m.still&&(m.time%3.9)<.12,hostile=!!actor.boss||!NPC.has(id);
+      if(blink){box(c,hx-8,hy+1,6,1,p.ink);box(c,hx+3,hy+1,6,1,p.ink);}
+      else{eye(c,hx-5,hy,p,hostile);eye(c,hx+5,hy,p,hostile);}
+      if(hostile){seg(c,[hx-9,hy-5],[hx-2,hy-3],2,p.ink);seg(c,[hx+9,hy-5],[hx+2,hy-3],2,p.ink);}
+      else{box(c,hx-8,hy-5,5,1,p.dark);box(c,hx+4,hy-5,5,1,p.dark);box(c,hx-9,hy+4,4,2,'#eaa58f');box(c,hx+6,hy+4,4,2,'#eaa58f');}
+      box(c,hx,hy+3,2,3,p.dark);box(c,hx-2,hy+8,5,1,hostile?p.ink:'#9a5f52');
+    }
     if(id==='witch'){
       box(c,hx-11,hy-11,22,7,p.edge);box(c,hx-9,hy+8,18,5,p.edge);for(let i=0;i<3;i++)box(c,hx-6+i*5,hy+8,2,4,p.dark);
       for(let i=0;i<5;i++){box(c,hx-17+i*8,hy-23-(i%2?0:4),4,16,p.gold);}seg(c,[hx-19,hy-13],[hx+19,hy-13],5,p.gold);
@@ -294,7 +307,7 @@
       poly(c,[[hx-24,hy-11],[hx-6,hy-38],[hx+7,hy-30],[hx+18,hy-11]],p.body);seg(c,[hx-27,hy-10],[hx+27,hy-10],5,p.edge);gem(c,hx+5,hy-22,4,p.glow);
       if(id==='cartographer'&&!m.back){box(c,hx+1,hy-4,12,9,p.gold);box(c,hx+4,hy-2,6,5,'#98bbc8');}
     }else if(['king','smith','knight','golem','sentinel'].includes(id)){
-      poly(c,[[hx-15,hy+5],[hx-14,hy-14],[hx,hy-22],[hx+14,hy-14],[hx+16,hy+5]],p.body);seg(c,[hx-12,hy-7],[hx+12,hy-7],3,p.edge);box(c,hx-11,hy-1,23,6,p.dark);if(!m.back){eye(c,hx-6,hy+1,p);eye(c,hx+6,hy+1,p);}seg(c,[hx,hy-17],[hx,hy-3],2,p.gold);
+      poly(c,[[hx-15,hy+5],[hx-14,hy-14],[hx,hy-22],[hx+14,hy-14],[hx+16,hy+5]],p.body);seg(c,[hx-12,hy-7],[hx+12,hy-7],3,p.edge);box(c,hx-11,hy-2,23,7,p.dark);if(!m.back){eye(c,hx-6,hy+1,p);eye(c,hx+6,hy+1,p);}seg(c,[hx,hy-17],[hx,hy-3],2,p.gold);
       if(id==='king'){for(let i=0;i<5;i++){const x=hx-16+i*8;poly(c,[[x-3,hy-15],[x,hy-30-(i===2?7:0)],[x+4,hy-15]],p.gold);}seg(c,[hx-19,hy-16],[hx+20,hy-16],4,p.glow);gem(c,hx,hy-20,4,'#f6adc7');}
     }else if(id==='lantern'){
       box(c,hx-14,hy-12,28,6,p.body);for(const s of[-1,1]){seg(c,[hx+s*6,hy-12],[hx+s*17,hy-24+m.flutter],2,p.edge);gem(c,hx+s*17,hy-24+m.flutter,3,p.glow);}
@@ -363,7 +376,7 @@
     if(actor.phase>1){for(const s of[-1,1])gem(c,...B(s*31,-83),8,p.glow);}
   }
   function mushroom(c,m,p,boss){
-    const B=(x,y)=>bodyPoint(m,x,y),size=boss?1:.63;
+    const B=(x,y)=>bodyPoint(m,x,y),size=boss?1.05:.72;
     c.save();c.scale(size,size);
     for(const s of[-1,1])for(let i=0;i<(boss?3:1);i++){
       const root=B(s*(9+i*4),-33),bend=B(s*(22+i*9)+Math.sin(m.phase+i)*m.moving*5,-19-m.coil*13),tip=B(s*(28+i*13)+m.release*10,-3-Math.max(0,m.step*s)*5);
@@ -423,6 +436,9 @@
       if(id==='moth'){for(const s of[-1,1]){seg(c,[head[0]+s*4,head[1]-7],[head[0]+s*12,head[1]-17+m.flutter],1,p.edge);gem(c,head[0]+s*12,head[1]-17+m.flutter,2,p.glow);}}
       else if(id==='raven'){poly(c,[[head[0]-7,head[1]-6],[head[0]-3,head[1]-17],[head[0]+1,head[1]-10],[head[0]+5,head[1]-14],[head[0]+8,head[1]-5]],p.edge);}
       else{star(c,head[0]-3,head[1]-7,4,p.glow);for(const s of[-1,1])seg(c,B(s*7,-13),B(s*(12+m.flutter),1),2,p.gold);}
+      if(id==='moth'){for(const s of[-1,1]){disk(c,...B(s*19,-31),6,p.glow);disk(c,...B(s*19,-31),3,p.dark);}}
+      else if(id==='raven'){for(let i=0;i<3;i++)poly(c,[B(-6+i*5,-14),B(-10+i*6,2),B(-3+i*5,-10)],p.dark);}
+      else{for(const s of[-1,1])poly(c,[B(s*3,-13),B(s*13,3),B(s*5,-8)],p.edge);}
       for(const s of[-1,1])joint(c,B(s*4,-15),B(s*8,-8),B(s*11,0),2,p,s<0);return;
     }
     if(id==='astrolabe'){
@@ -439,7 +455,8 @@
       if(id==='eye'){
         if(!m.back){disk(c,q[0]+3+m.release*3,q[1],10,p.skin);disk(c,q[0]+5+m.release*3,q[1],6,p.body);box(c,q[0]+4+m.release*3,q[1]-6,3,12,p.ink);box(c,q[0]+4,q[1]-4,2,3,p.glow);}
         for(const s of[-1,1])seg(c,[q[0]+s*10,q[1]-8],[q[0]+s*14,q[1]-14],2,p.edge);
-      }else{gem(c,...q,12,p.glow);gem(c,q[0]+1,q[1]-1,6,p.body);for(const s of[-1,1]){gem(c,q[0]+s*22,q[1]-6+m.flutter,4,p.edge);seg(c,[q[0]+s*9,q[1]-3],[q[0]+s*18,q[1]-6+m.flutter],1,p.gold);}if(id==='stardust')for(let i=0;i<3;i++)star(c,q[0]-12+i*12,q[1]-17-(i%2)*7,3,p.glow);else rune(c,q[0],q[1],6,p,2);}
+      }else if(id==='wisp'){poly(c,[[q[0],q[1]-17],[q[0]+11,q[1]-2],[q[0]+6,q[1]+11],[q[0]-7,q[1]+11],[q[0]-12,q[1]-3]],p.body);poly(c,[[q[0],q[1]-12],[q[0]+6,q[1]-1],[q[0]+2,q[1]+7],[q[0]-5,q[1]+6]],p.glow);if(!m.back){eye(c,q[0]-4,q[1]-1,p,false);eye(c,q[0]+5,q[1]-1,p,false);}seg(c,[q[0]+8,q[1]-14],[q[0]+15,q[1]-20],2,p.gold);gem(c,q[0]+16,q[1]-21,3,p.glow);}
+      else{gem(c,...q,12,p.glow);gem(c,q[0]+1,q[1]-1,6,p.body);for(const s of[-1,1]){gem(c,q[0]+s*22,q[1]-6+m.flutter,4,p.edge);seg(c,[q[0]+s*9,q[1]-3],[q[0]+s*18,q[1]-6+m.flutter],1,p.gold);}if(id==='stardust')for(let i=0;i<3;i++)star(c,q[0]-12+i*12,q[1]-17-(i%2)*7,3,p.glow);else rune(c,q[0],q[1],6,p,2);}
       aura(c,...q,25,m.coil,p.glow);return;
     }
     // A slime deforms its outline and pseudopods independently during each stage.
@@ -468,11 +485,18 @@
   }
   // The material pass follows the same articulated body anchors as weapons
   // and robes. It adds model detail without altering the enemy collision body.
-  function surfaceRegalia(c,id,m,p,boss){
+  function surfaceRegalia(c,id,m,p,boss,phase=1){
     if(!boss)return;
     const B=(x,y)=>bodyPoint(m,x,y);
     const wink=m.still?0:Math.sin(m.time*2.6)*2;
     c.save();
+    if(phase>1){
+      const halo=B(0,-92);c.save();c.globalAlpha=.6;c.strokeStyle=p.glow;c.lineWidth=2;
+      c.beginPath();c.ellipse(halo[0],halo[1],24,8,-.18,0,TAU);c.stroke();
+      c.globalAlpha=.4;c.beginPath();c.ellipse(halo[0],halo[1],29,10,-.18,0,TAU);c.stroke();c.restore();
+      for(let i=0;i<7;i++){const a=i*TAU/7+(m.still?0:m.time*.7);gem(c,halo[0]+Math.cos(a)*24,halo[1]+Math.sin(a)*8,2.5,p.glow);}
+      for(const s of[-1,1]){seg(c,B(s*20,-60),B(s*34,-80),2,p.glow);gem(c,...B(s*34,-80),3,p.glow);}
+    }
     c.globalAlpha=.91;
     if(id==='thorn'){
       for(const side of[-1,1]){
@@ -566,13 +590,13 @@
     try{
       if(n(pose.facingX,1)<-.08)c.scale(-1,1);
       const humanoids=NPC.has(id)||['king','witch','hollow','cometqueen','constellation','knight','shade','golem','skeleton'].includes(id);
-      if(humanoids){const scale=boss?1.13:NPC.has(id)?1:['golem'].includes(id)?.78:.68;c.scale(scale,scale);humanoid(c,id,m,p,{...actor,boss});variantRegalia(c,m,p,actor,99);}
+      if(humanoids){const scale=boss?1.2:NPC.has(id)?1:['golem'].includes(id)?.86:.74;c.scale(scale,scale);humanoid(c,id,m,p,{...actor,boss});variantRegalia(c,m,p,actor,99);}
       else if(id==='thorn')tree(c,m,p,actor);
       else if(id==='spore'||id==='mushroom')mushroom(c,m,p,boss);
       else if(['astral','prism'].includes(id))beast(c,id,m,p,actor);
-      else smallCreature(c,id,m,p);
+      else{c.scale(1.14,1.14);smallCreature(c,id,m,p);}
       if(!humanoids&&!boss)variantRegalia(c,m,p,actor,id==='mushroom'?66:['moth','raven','starling'].includes(id)?59:52);
-      surfaceRegalia(c,id,m,p,boss);
+      surfaceRegalia(c,id,m,p,boss,actor.phase||1);
       return true;
     }finally{c.restore();}
   }
