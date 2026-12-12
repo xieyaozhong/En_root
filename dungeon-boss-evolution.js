@@ -44,15 +44,22 @@
   function beginClash(run,arena,boss,spellType,effect){
     var chant=active(run);
     if(!chant||!boss||!boss.alive||chant.type!==spellType||arena.spellClash)return null;
-    var needed=run.difficulty==='story'?8:run.difficulty==='veteran'?17:12;
-    var clash=arena.spellClash={type:spellType,name:chant.name,word:chant.word,remaining:3.0,
-      duration:3.0,taps:0,needed:needed,serial:(arena.spellClashSerial||0)+1};
+    // Duel fairness: touch tapping is slower than keyboard mashing, so touch
+    // gets fewer taps and a longer window. Keyboard keeps the old challenge.
+    // Rates: keyboard 8/12/17 in 3.0s (2.7/4.0/5.7 per s);
+    //        touch    7/10/13 in 3.5s (2.0/2.9/3.7 per s).
+    var touch=!!arena.touchInput;
+    var needed=touch?(run.difficulty==='story'?7:run.difficulty==='veteran'?13:10)
+                    :(run.difficulty==='story'?8:run.difficulty==='veteran'?17:12);
+    var windowSeconds=touch?3.5:3.0;
+    var clash=arena.spellClash={type:spellType,name:chant.name,word:chant.word,remaining:windowSeconds,
+      duration:windowSeconds,taps:0,needed:needed,touch:touch,serial:(arena.spellClashSerial||0)+1};
     arena.spellClashSerial=clash.serial;
     // Cancel the committed boss spell's offensive zones when the magical duel begins.
     arena.hazards=(arena.hazards||[]).filter(function(h){return h.ownerId!==boss.id||h.actionId||h.disruption;});
     boss.volley=null;
     if(boss.action)boss.action=null;
-    run.enemy.intent.remaining=Math.max(3.1,run.enemy.intent.remaining||0);
+    run.enemy.intent.remaining=Math.max(windowSeconds+0.1,run.enemy.intent.remaining||0);
     chant.status='clash';
     if(effect)effect(arena,'counter',boss.x,boss.y,{text:'同系法術對決！',r:100,color:'#f1dd9e',life:1});
     return clash;

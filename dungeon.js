@@ -327,7 +327,7 @@
       if(area.dataset.key!==key){
         area.dataset.key=key;
         const glyphs=Array.from(duel.word||'');
-        area.innerHTML='<span class="boss-cast-name">同系對決 · '+esc(duel.name)+'</span><span class="boss-cast-letters">'+glyphs.map(c=>'<b class="complete">'+esc(c)+'</b>').join('')+'</span><span class="boss-cast-type">連打！</span>';
+        area.innerHTML='<span class="boss-cast-name">同系對決 · '+esc(duel.name)+'</span><span class="boss-cast-letters">'+glyphs.map(c=>'<b class="complete">'+esc(c)+'</b>').join('')+'</span><span class="boss-cast-type">'+(duel.touch?'連點按鈕！':'連按 Space / F！')+'</span>';
       }
     }else if(spell){
       const letters=Array.from(spell.word||''),progress=Math.min(letters.length,Math.floor(letters.length*spell.elapsed/Math.max(.01,spell.duration)));
@@ -923,7 +923,12 @@
     $('shieldText').textContent=Math.ceil(player.shield);$('goldText').textContent=player.gold;$('comboText').textContent='× '+player.combo;
   }
   function renderSidebar() {
-    const key=JSON.stringify([run.queue,run.inventory,run.relics,run.status,run.encounter,paused,run.relationship]);
+    // Cheap signature from primitives instead of stringifying whole objects.
+    const key=[run.status,run.encounter,paused?1:0,
+      (run.queue||[]).map(s=>s.word).join(','),
+      (run.inventory||[]).map(i=>i.id+':'+i.count).join(','),
+      (run.relics||[]).map(r=>r.id).join(','),
+      run.relationship?Object.values(run.relationship).map(v=>typeof v==='object'?(v?.affinity??''):v).join(','):''].join('|');
     if(key===sidebarSignature)return; sidebarSignature=key;
     const queue=run.queue || [];
     const inventory=run.inventory || [];
@@ -934,10 +939,18 @@
     $('abandonRun').onclick=()=>confirmAbandon(false); logSignature='';renderLog();
   }
   function renderLog() {
-    if(!$('logList'))return;
-    const logs=(run.log || []).slice(0,3),key=JSON.stringify(logs);
+    const list=$('logList');if(!list)return;
+    const logs=run.log || [],count=Math.min(3,logs.length);
+    let key='';for(let i=0;i<count;i++){const item=logs[i];key+=(typeof item==='string'?item:item.message||item.text||'')+'\n';}
     if(key===logSignature)return;logSignature=key;
-    $('logList').innerHTML=logs.map(item=>`<div class="log-line">${esc(typeof item==='string'?item:item.message||item.text||'')}</div>`).join('');
+    // Incremental: reuse existing line nodes, only touch changed text.
+    while(list.children.length>count)list.lastElementChild.remove();
+    for(let i=0;i<count;i++){
+      const item=logs[i],text=typeof item==='string'?item:item.message||item.text||'';
+      let node=list.children[i];
+      if(!node){node=document.createElement('div');node.className='log-line';list.appendChild(node);}
+      if(node.textContent!==text)node.textContent=text;
+    }
   }
   function render() {
     if(!run)return;
@@ -1030,7 +1043,7 @@
   }
   function help() {
     if(run){paused=true;syncPause();}
-    openDialog('<h2>移動、閃避、詠唱</h2><ol><li><b>WASD／方向鍵移動：</b>繞過石柱、與近戰敵人保持距離。手機在左側移動區按住並拖曳，搖桿會在指尖附近出現；360 度走位，輕推慢走、推遠加速，放開即停止。</li><li><b>Space 衝刺：</b>沿移動方向快速位移，需先取得迅風羽或雷步印才會解鎖；短暫免疫碰撞傷害，冷卻 1.4 秒；不能穿越牆壁。冷卻即將結束前按下衝刺，可短暫緩衝並在就緒時出手。</li><li><b>Enter 詠唱：</b>敵人保持正常速度，依序輸入戰場提示的字母：下一鍵會亮起，打對變綠、打錯標紅；完成後再按 Enter 施法。施法後自動返回走位，也可按 Esc 取消詠唱。</li><li><b>手機符文施法：</b>點「詠唱」，依亮起的順序點 2～4 組符文，完成自動施放；不會開啟系統鍵盤。左手可持續拖曳搖桿，右手輸入符文，移動詠唱時保有 75% 移速。按衝刺可中斷詠唱並沿搖桿方向閃避，已輸入字母保留；完成施法也不會打斷左手走位。射程外會保留完整咒語，靠近後點「施放已備咒語」。</li><li><b>凝時透鏡：</b>只有持有這件遺物時，詠唱才會消耗專注並放慢敵人。離開詠唱即可恢復專注；專注歸零後恢復即時戰鬥。受擊會短暫硬直並中斷詠唱，隨後有保護時間避免連續受創。命中與受擊都有鏡頭及支援裝置的觸覺回饋，可在聲音設定關閉手機震動。</li><li><b>看清預警：</b>紅色地面標記會在短暫延遲後造成傷害。用走位離開，或衝刺穿過彈幕。</li><li><b>三重封咒：</b>首領蓄力強咒時，點首領提示或按詠唱，連續輸入三組短咒。每組輸入正確便自動確認並接續；手機沿用符文鍵。完成三組會打斷強咒並讓首領失衡，逾時將承受重創。封咒倒數不受詠唱慢時影響；暫停仍會停止倒數。</li><li><b>近戰首領：</b>觀察蓄勢、出手、連段與收招。不要一見抬手就連續衝刺，抓準攻擊命中的時機閃避；首領收招或失衡時再施法反擊。預設詠唱不會減速，只有凝時透鏡可放慢攻勢。沒有衝刺時，請利用移動和地形離開預警範圍。</li><li><b>靠近再施法：</b>咒語自動鎖定射程內最近的敵人；每五次成功施法輪到卡片奧義。</li></ol><h3>18 位 Boss 專屬領域</h3><p>每位 Boss 都有自己的特殊場地與破解方式。荊棘王庭的藤蔓會逐步蔓延，正確施法能清除靠近玩家的藤蔓；千面鏡獸會在四面鏡子間穿梭，出口會先發光約 0.85 秒。記憶系敵人會重放你的舊位置，藥園與月花領域能拾取治癒花。按頁面下方「遺物與魔物圖鑑」可閱讀 18 位角色的詳細打法。</p><h3>高速近戰、廣域法術與法術對決</h3><p>近戰 Boss 會快速貼近玩家，透過清楚的抬手方向與固定的連段套路進行攻擊；必須看準衝刺時機與收招反擊。法術型 Boss 有英文吟唱字符條，會依屬性施展大範圍魔法，包括落星、禁錮、護盾、召喚、回復與推移法術；每次保留可閃避的預警空隙。當你成功施放與 Boss 相同類型（攻擊、護盾、治療、奧義）的法術時，會觸發法術對決；電腦快速按 Space 或 F，手機連點中央的「法術對決」按鈕，倒數前打滿目標次數便能擊破 Boss 並獲得反擊空檔。探索奇遇、戰利品與商店有機會取得封咒破針，Boss 正在施法時可用快捷按鈕立即打斷並創造反擊機會。</p><h3>首領施法干擾與背包</h3><p>部分首領會施展斷字斬、盲頁霧、亂序風或咒語竊取，地面有預警；離開標記範圍或衝刺可躲避。斷字斬會砍掉已輸入的後半段字符；盲頁霧遮蔽未完成的字符；亂序風將文字吹散並推動角色；咒語竊取會短暫封鎖該組咒語，並以回聲攻擊反制，時間結束後原咒語自動歸還。按 B 或點「背包」查看本命卡、裝備遺物和道具，檢視時會暫停戰鬥。</p><h3>走近互動與旅途 NPC</h3><p>探索時用 WASD 或方向鍵走近傳送門、祭壇、營火或 NPC，按 E／Enter 互動；手機點「互動」。商店也要先走近商人才能購物。交談時按 Esc 返回場景，走到出口繼續。</p><p>旅途中可能遇見療癒師、鍛造師、製圖師、擺渡人，以及三位可招募的旅伴：燈旅精靈提供護盾、回聲學徒延遲模仿成功咒語、紙甲衛士主動迎擊。最多可同時招募四位夥伴；每人有不同個性，可能自行探索、走失、撤退、誤傷隊友或陣亡；隊友陣亡後本趟無法再次招募。路米需要交付一瓶藥水；伊可需要本趟成功施法十次；折鋒需要古龍鱗片或擊敗過首領；露米娜需要好感二十。交談時可讓現任旅伴返回營地，再邀請另一位。舊存檔的額外旅伴會留在候補名單，候補不會參戰。交談後可接受一次幫助，或輸入畫面指定文字發起雙階段 Boss 挑戰。商人同樣可被挑戰；NPC 的生命、攻勢和傷害比一般首領更高，擊敗必得專屬遺物。接受幫助後，本次相遇不能再挑戰。</p><h3>詛咒物品</h3><p>咒血棘冠讓傷害增加但治療減半；空鐘契幣提高金幣收益，也提高承受傷害；裂魂星核強化本命咒語，但扣除生命上限。購買及拾取前都會顯示代價。營火可花費 35 金幣解除最先取得的一件詛咒，佔用這次營地選擇。</p><h3>房間與遺物</h3><p>新遠征穿過四個區域、24 個節點，每區第六節點為首領。舊存檔保留原有 12／18 節點進度。新遠征每區從兩位首領中隨機選出一位；一般戰鬥隨機搭配房間、配置與敵群編隊。疾風讓敵人更快但增加金幣，護佑給予開場護盾，豐饒讓敵人更耐打也帶來更多金幣。地形、首領與相逢位置會保存在本次旅圖，讀檔不會重抽。走近戰鬥入口可看本層情報，全螢幕時也可在手札查看。戰利品三選一，移速、連鎖、衝刺與緩速遺物可以搭配。</p><h3>手機橫向全螢幕</h3><p>手機開始或接續冒險時會自動開啟滿版遊玩，請橫放手機。戰場鋪滿畫面，左下是浮動搖桿，右下是施法、閃避與藥水；符文只在詠唱時展開，上方保留暫停、手札、配樂與離開。支援的瀏覽器會進入原生全螢幕並嘗試鎖定橫向，其他瀏覽器使用滿版配置。按「離開」恢復一般版面後，不會自行反覆切回全螢幕；可再點展開圖示進入。</p><h3>配樂、暫停與接續</h3><p>開始或接續冒險時啟動聲音；「聲音設定」可獨立關閉背景配樂並保留戰鬥音效。手機切回遊戲後，點操作鍵或「恢復聲音」即可重新啟動音訊。八位可能遇見的主線 Boss 與九位 NPC 首領各有獨立主題曲，第二階段切換狂怒變奏。登場、攻擊與死亡都有對應特效；系統「減少動畫」設定會抑制震動。按 Esc 暫停；切換分頁也會自動暫停。正式冒險會保存位置與進度，重新整理可接續。</p><h3>星痕奇遇</h3><p>岔路可能出現六種隨機奇遇：餘火誓壇、月露井、無主行囊、逆寫石碑、墜星許願台與未寄星箋。走近物件先看代價和獎勵，再按互動作出選擇；每次只能選一項，也可以從出口直接離開。奇遇與石碑遺物保存在當次進度中，讀檔不重抽。</p><h3>星露法師與羈絆</h3><p>24 歲的露米娜正在尋回失落星圖。戰鬥與寶箱可能獲得禮物，走近她交談、贈禮，每次相逢最多送三件。好感 45 解鎖三幕星約冒險；完成後、好感 75，可主動告白。正式遠征的禮物、好感與回憶會跨局保存，練習模式僅體驗，離開後不累計。星露手札可回看已解鎖的故事。</p><h3>卡片與難度</h3><p>正式入場消耗 1 張收藏卡；練習免費。故事難度降低空間傷害，試煉提高傷害與彈速。失敗不退卡；道具、金幣與遺物只屬於本次冒險。</p>');
+    openDialog('<h2>移動、閃避、詠唱</h2><ol><li><b>WASD／方向鍵移動：</b>繞過石柱、與近戰敵人保持距離。手機在左側移動區按住並拖曳，搖桿會在指尖附近出現；360 度走位，輕推慢走、推遠加速，放開即停止。</li><li><b>Space 衝刺：</b>沿移動方向快速位移，需先取得迅風羽或雷步印才會解鎖；短暫免疫碰撞傷害，冷卻 1.4 秒；不能穿越牆壁。冷卻即將結束前按下衝刺，可短暫緩衝並在就緒時出手。</li><li><b>Enter 詠唱：</b>敵人保持正常速度，依序輸入戰場提示的字母：下一鍵會亮起，打對變綠、打錯標紅；完成後再按 Enter 施法。施法後自動返回走位，也可按 Esc 取消詠唱。</li><li><b>手機符文施法：</b>點「詠唱」，依亮起的順序點 2～4 組符文，完成自動施放；不會開啟系統鍵盤。左手可持續拖曳搖桿，右手輸入符文，移動詠唱時保有 75% 移速。按衝刺可中斷詠唱並沿搖桿方向閃避，已輸入字母保留；完成施法也不會打斷左手走位。射程外會保留完整咒語，靠近後點「施放已備咒語」。</li><li><b>凝時透鏡：</b>只有持有這件遺物時，詠唱才會消耗專注並放慢敵人。離開詠唱即可恢復專注；專注歸零後恢復即時戰鬥。受擊會短暫硬直並中斷詠唱，隨後有保護時間避免連續受創。命中與受擊都有鏡頭及支援裝置的觸覺回饋，可在聲音設定關閉手機震動。</li><li><b>看清預警：</b>紅色地面標記會在短暫延遲後造成傷害。用走位離開，或衝刺穿過彈幕。</li><li><b>三重封咒：</b>首領蓄力強咒時，點首領提示或按詠唱，連續輸入三組短咒。每組輸入正確便自動確認並接續；手機沿用符文鍵。完成三組會打斷強咒並讓首領失衡，逾時將承受重創。封咒倒數不受詠唱慢時影響；暫停仍會停止倒數。</li><li><b>近戰首領：</b>觀察蓄勢、出手、連段與收招。不要一見抬手就連續衝刺，抓準攻擊命中的時機閃避；首領收招或失衡時再施法反擊。預設詠唱不會減速，只有凝時透鏡可放慢攻勢。沒有衝刺時，請利用移動和地形離開預警範圍。</li><li><b>靠近再施法：</b>咒語自動鎖定射程內最近的敵人；每五次成功施法輪到卡片奧義。</li></ol><h3>18 位 Boss 專屬領域</h3><p>每位 Boss 都有自己的特殊場地與破解方式。荊棘王庭的藤蔓會逐步蔓延，正確施法能清除靠近玩家的藤蔓；千面鏡獸會在四面鏡子間穿梭，出口會先發光約 0.85 秒。記憶系敵人會重放你的舊位置，藥園與月花領域能拾取治癒花。按頁面下方「遺物與魔物圖鑑」可閱讀 18 位角色的詳細打法。</p><h3>高速近戰、廣域法術與法術對決</h3><p>近戰 Boss 會快速貼近玩家，透過清楚的抬手方向與固定的連段套路進行攻擊；必須看準衝刺時機與收招反擊。法術型 Boss 有英文吟唱字符條，會依屬性施展大範圍魔法，包括落星、禁錮、護盾、召喚、回復與推移法術；每次保留可閃避的預警空隙。當你成功施放與 Boss 相同類型（攻擊、護盾、治療、奧義）的法術時，會觸發法術對決；電腦快速按 Space 或 F（3 秒內依難度 8／12／17 次），手機連點中央的「法術對決」按鈕（觸控門檻較低，3.5 秒內 7／10／13 次），倒數前打滿目標次數便能擊破 Boss 並獲得反擊空檔。探索奇遇、戰利品與商店有機會取得封咒破針，Boss 正在施法時可用快捷按鈕立即打斷並創造反擊機會。</p><h3>首領施法干擾與背包</h3><p>部分首領會施展斷字斬、盲頁霧、亂序風或咒語竊取，地面有預警；離開標記範圍或衝刺可躲避。斷字斬會砍掉已輸入的後半段字符；盲頁霧遮蔽未完成的字符；亂序風將文字吹散並推動角色；咒語竊取會短暫封鎖該組咒語，並以回聲攻擊反制，時間結束後原咒語自動歸還。按 B 或點「背包」查看本命卡、裝備遺物和道具，檢視時會暫停戰鬥。</p><h3>走近互動與旅途 NPC</h3><p>探索時用 WASD 或方向鍵走近傳送門、祭壇、營火或 NPC，按 E／Enter 互動；手機點「互動」。商店也要先走近商人才能購物。交談時按 Esc 返回場景，走到出口繼續。</p><p>旅途中可能遇見療癒師、鍛造師、製圖師、擺渡人，以及三位可招募的旅伴：燈旅精靈提供護盾、回聲學徒延遲模仿成功咒語、紙甲衛士主動迎擊。最多可同時招募四位夥伴；每人有不同個性，可能自行探索、走失、撤退、誤傷隊友或陣亡；隊友陣亡後本趟無法再次招募。路米需要交付一瓶藥水；伊可需要本趟成功施法十次；折鋒需要古龍鱗片或擊敗過首領；露米娜需要好感二十。交談時可讓現任旅伴返回營地，再邀請另一位。舊存檔的額外旅伴會留在候補名單，候補不會參戰。交談後可接受一次幫助，或輸入畫面指定文字發起雙階段 Boss 挑戰。商人同樣可被挑戰；NPC 的生命、攻勢和傷害比一般首領更高，擊敗必得專屬遺物。接受幫助後，本次相遇不能再挑戰。</p><h3>詛咒物品</h3><p>咒血棘冠讓傷害增加但治療減半；空鐘契幣提高金幣收益，也提高承受傷害；裂魂星核強化本命咒語，但扣除生命上限。購買及拾取前都會顯示代價。營火可花費 35 金幣解除最先取得的一件詛咒，佔用這次營地選擇。</p><h3>房間與遺物</h3><p>新遠征穿過四個區域、24 個節點，每區第六節點為首領。舊存檔保留原有 12／18 節點進度。新遠征每區從兩位首領中隨機選出一位；一般戰鬥隨機搭配房間、配置與敵群編隊。疾風讓敵人更快但增加金幣，護佑給予開場護盾，豐饒讓敵人更耐打也帶來更多金幣。地形、首領與相逢位置會保存在本次旅圖，讀檔不會重抽。走近戰鬥入口可看本層情報，全螢幕時也可在手札查看。戰利品三選一，移速、連鎖、衝刺與緩速遺物可以搭配。</p><h3>手機橫向全螢幕</h3><p>手機開始或接續冒險時會自動開啟滿版遊玩，請橫放手機。戰場鋪滿畫面，左下是浮動搖桿，右下是施法、閃避與藥水；符文只在詠唱時展開，上方保留暫停、手札、配樂與離開。支援的瀏覽器會進入原生全螢幕並嘗試鎖定橫向，其他瀏覽器使用滿版配置。按「離開」恢復一般版面後，不會自行反覆切回全螢幕；可再點展開圖示進入。</p><h3>配樂、暫停與接續</h3><p>開始或接續冒險時啟動聲音；「聲音設定」可獨立關閉背景配樂並保留戰鬥音效。手機切回遊戲後，點操作鍵或「恢復聲音」即可重新啟動音訊。八位可能遇見的主線 Boss 與九位 NPC 首領各有獨立主題曲，第二階段切換狂怒變奏。登場、攻擊與死亡都有對應特效；系統「減少動畫」設定會抑制震動。按 Esc 暫停；切換分頁也會自動暫停。正式冒險會保存位置與進度，重新整理可接續。</p><h3>星痕奇遇</h3><p>岔路可能出現六種隨機奇遇：餘火誓壇、月露井、無主行囊、逆寫石碑、墜星許願台與未寄星箋。走近物件先看代價和獎勵，再按互動作出選擇；每次只能選一項，也可以從出口直接離開。奇遇與石碑遺物保存在當次進度中，讀檔不重抽。</p><h3>星露法師與羈絆</h3><p>24 歲的露米娜正在尋回失落星圖。戰鬥與寶箱可能獲得禮物，走近她交談、贈禮，每次相逢最多送三件。好感 45 解鎖三幕星約冒險；完成後、好感 75，可主動告白。正式遠征的禮物、好感與回憶會跨局保存，練習模式僅體驗，離開後不累計。星露手札可回看已解鎖的故事。</p><h3>卡片與難度</h3><p>正式入場消耗 1 張收藏卡；練習免費。故事難度降低空間傷害，試煉提高傷害與彈速。失敗不退卡；道具、金幣與遺物只屬於本次冒險。</p>');
   }
   function codex() {
     if(run){paused=true;syncPause();}
@@ -1050,7 +1063,7 @@
     void unlockAudio();
     const resumeAfter=navigable() && !paused;
     if(run){paused=true;syncPause();}
-    openDialog('<section class="audio-settings"><span class="eyebrow">SOUND OF THE JOURNEY</span><h2>聲音設定</h2><p id="audioState" role="status" aria-live="polite"></p><label><span><b>戰鬥聲音</b><small>開啟音訊；關閉時全部靜音</small></span><input id="audioMaster" type="checkbox"></label><label><span><b>背景配樂</b><small>關閉配樂仍保留施法、閃避與首領音效</small></span><input id="audioMusic" type="checkbox"></label><label for="audioVolume"><span><b>整體音量</b><small id="audioVolumeValue"></small></span><input id="audioVolume" type="range" min="0" max="100" aria-label="整體音量"></label><label><span><b>命中震動</b><small>支援裝置的觸覺回饋；系統減少動態時停用</small></span><input id="impactHaptics" type="checkbox"></label><button id="audioRetry" class="secondary wide" type="button">恢復聲音</button><p>手機切回遊戲後，點一下操作鍵即可重新啟動聲音。若仍無聲，請確認手機媒體音量與目前的耳機輸出。</p><button id="audioReturn" class="primary wide" type="button">返回遊戲</button></section>');
+    openDialog('<section class="audio-settings"><span class="eyebrow">SOUND OF THE JOURNEY</span><h2>聲音設定</h2><p id="audioState" role="status" aria-live="polite"></p><label><span><b>戰鬥聲音</b><small>開啟音訊；關閉時全部靜音</small></span><input id="audioMaster" type="checkbox"></label><label><span><b>背景配樂</b><small>關閉配樂仍保留施法、閃避與首領音效</small></span><input id="audioMusic" type="checkbox"></label><label for="audioVolume"><span><b>整體音量</b><small id="audioVolumeValue"></small></span><input id="audioVolume" type="range" min="0" max="100" aria-label="整體音量"></label><label for="qualitySelect"><span><b>畫質</b><small>自動會在幀率低落時減少粒子</small></span><select id="qualitySelect"><option value="auto">自動</option><option value="high">高</option><option value="low">省電</option></select></label><label><span><b>命中震動</b><small>支援裝置的觸覺回饋；系統減少動態時停用</small></span><input id="impactHaptics" type="checkbox"></label><button id="audioRetry" class="secondary wide" type="button">恢復聲音</button><p>手機切回遊戲後，點一下操作鍵即可重新啟動聲音。若仍無聲，請確認手機媒體音量與目前的耳機輸出。</p><button id="audioReturn" class="primary wide" type="button">返回遊戲</button></section>');
     const applyVolume=value=>{soundtrack.setVolume(Number(value)/100);$('musicVolume').value=String(value);$('audioVolumeValue').textContent=value+'%';saveAudioPreferences();paintAudioStatus();};
     $('audioVolume').value=String(Math.round(soundtrack.volume*100));$('audioVolumeValue').textContent=$('audioVolume').value+'%';
     $('audioMaster').onchange=event=>{audioEnabled=event.target.checked;void soundtrack.setEnabled(audioEnabled).then(paintAudioStatus);saveAudioPreferences();paintAudioStatus();};
@@ -1058,6 +1071,8 @@
     $('impactHaptics').onchange=event=>{hapticsEnabled=event.target.checked;saveAudioPreferences();};
     $('audioMusic').onchange=event=>{musicEnabled=event.target.checked;soundtrack.setMusicEnabled(musicEnabled);saveAudioPreferences();void unlockAudio();paintAudioStatus();};
     $('audioVolume').oninput=event=>applyVolume(event.target.value);
+    $('qualitySelect').value=qualityMode;
+    $('qualitySelect').onchange=event=>{qualityMode=event.target.value;try{localStorage.setItem('wr_quality',qualityMode);}catch(e){}slowFrames=0;applyQuality();};
     $('audioRetry').onclick=()=>{audioEnabled=true;if(soundtrack.volume===0){$('audioVolume').value='45';applyVolume(45);}saveAudioPreferences();void unlockAudio();paintAudioStatus();};
     $('audioReturn').onclick=()=>{void unlockAudio();$('infoDialog').close();if(resumeAfter && navigable() && !persistenceBroken){paused=false;syncPause();renderSidebar();}returnToArena();};
     paintAudioStatus();
@@ -1232,8 +1247,23 @@
     if(event.key==='enroot_cards' && !run){renderDeparture();return;}
     if(event.key==='enroot_dungeon_v1' && run && !run.practice){paused=true;syncPause();notify('冒險進度在另一分頁有所變動，請重新整理後接續。',true);persistenceBroken=true;syncPause();}
   });
+  // Auto quality: sustained slow frames drop particle budgets (renderer/feel
+  // read body[data-quality]); manual override via settings or wr_quality.
+  let qualityMode='auto';try{qualityMode=localStorage.getItem('wr_quality')||'auto';}catch(e){}
+  let frameEma=16,slowFrames=0,fastFrames=0;
+  function applyQuality(){
+    const low=qualityMode==='low'||(qualityMode==='auto'&&slowFrames>90);
+    document.body.dataset.quality=low?'low':'high';
+  }
+  applyQuality();
   function frame(time) {
-    const delta=lastTime?Math.min((time-lastTime)/1000,.25):0;lastTime=time;
+    const rawMs=lastTime?time-lastTime:16;
+    const delta=lastTime?Math.min(rawMs/1000,.25):0;lastTime=time;
+    if(rawMs>0&&rawMs<250&&!document.hidden){
+      frameEma=frameEma*.92+rawMs*.08;
+      if(frameEma>26){slowFrames++;fastFrames=0;}else if(frameEma<17){fastFrames++;if(fastFrames>600)slowFrames=0;}
+      if(slowFrames===91||fastFrames===601)applyQuality();
+    }
     if(navigable() && !paused && !persistenceBroken){
       const before=run.status,dashesBefore=world()?.dashes || 0;
       if(run.status==='combat')Arena.update(run,delta,movementInput());else Explore.update(run,delta,movementInput());

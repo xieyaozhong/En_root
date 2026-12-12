@@ -185,10 +185,11 @@
       const friendly=/hurt|damage|heal|potion|shield|barrier|dash/.test(kind);
       const x=friendly?val(player?.x,260):val(target?.x,660),y=friendly?val(player?.y,320)-20:val(target?.y,285)-18;
       const color=/heal|potion/.test(kind)?'#b7ecc1':/hurt|damage/.test(kind)?'#ffa9a4':/shield|barrier/.test(kind)?'#b2dcff':/loot|gold|victory/.test(kind)?'#ffe0a0':'#dfc3ff';
-      for(let i=0;i<22;i++){const a=this.random()*TAU,v=25+this.random()*70;this.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-22,life:.35+this.random()*.4,color,size:i%4?2:4});}
+      const lowQ=document.body?.dataset.quality==='low',burstCount=lowQ?10:22;
+      for(let i=0;i<burstCount;i++){const a=this.random()*TAU,v=25+this.random()*70;this.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-22,life:.35+this.random()*.4,color,size:i%4?2:4});}
       if(/impact/.test(kind))this.shake=Math.max(this.shake,.38);
       if(/hurt|damage|signature|death|boss|bomb/.test(kind))this.shake=Math.max(this.shake,.72);
-      if(this.particles.length>140)this.particles=this.particles.slice(-140);
+      const cap=document.body?.dataset.quality==='low'?60:140;if(this.particles.length>cap)this.particles.splice(0,this.particles.length-cap);
     }
     draw(input=null,time=0){
       const scene=input&&Object.prototype.hasOwnProperty.call(input,'run')?input:{run:input};
@@ -1522,7 +1523,7 @@
       c.restore();
     }
     localEffects(c,p,dt,paused,still){
-      for(let i=this.particles.length-1;i>=0;i--){const a=this.particles[i];if(!paused){a.life-=dt;if(!still){a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy+=38*dt;}}if(a.life<=0){this.particles.splice(i,1);continue;}c.save();c.globalAlpha=Math.min(1,a.life*2);box(c,a.x,a.y,a.size,a.size,a.color);c.restore();}
+      for(let i=this.particles.length-1;i>=0;i--){const a=this.particles[i];if(!paused){a.life-=dt;if(!still){a.x+=a.vx*dt;a.y+=a.vy*dt;a.vy+=38*dt;}}if(a.life<=0){this.particles[i]=this.particles[this.particles.length-1];this.particles.pop();continue;}c.save();c.globalAlpha=Math.min(1,a.life*2);box(c,a.x,a.y,a.size,a.size,a.color);c.restore();}
       const a=this.lastScene?.run?.arena;if(this.flash>0&&/shield|barrier/.test(this.flashKind)&&a?.player){c.save();c.globalAlpha=this.flash*.7;c.strokeStyle='#b9ddff';c.lineWidth=2;c.beginPath();c.ellipse(a.player.x,a.player.y-20,26+12*(1-this.flash),35+12*(1-this.flash),0,0,TAU);c.stroke();c.restore();}
       if(this.flash>0&&/hurt|damage/.test(this.flashKind)){
         // Keep hit feedback at the frame edge; no full-screen flash obscures attacks.

@@ -397,7 +397,8 @@
     grad.addColorStop(1, amb.tint + (0.05 + breath * 0.045).toFixed(3) + ')');
     c.fillStyle = grad; c.fillRect(0, 0, W, H);
     if (still) return;
-    const target = run.status === 'combat' ? 26 : 40;
+    const lowQ = document.body && document.body.dataset.quality === 'low';
+    const target = lowQ ? 10 : run.status === 'combat' ? 26 : 40;
     while (motes.length < target) motes.push({
       x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.4,
       vx: (Math.random() - 0.5) * 14, vy: region === 1 ? 9 + Math.random() * 12 : region === 2 ? -6 - Math.random() * 9 : -4 - Math.random() * 8,

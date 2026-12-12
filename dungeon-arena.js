@@ -320,10 +320,17 @@
       if (CompanionAI) CompanionAI.friendlyFire(run, a, companion, target, effect);
       if (run.status === 'combat') directDamage(run, a, target, echo.damage);
     });
-    a.echoQueue = a.echoQueue.filter(function (echo) { return !echo.done && echo.delay > 0; });
+    compact(a.echoQueue, function (echo) { return !echo.done && echo.delay > 0; });
   }
-  function living(a) { return a.enemies.filter(function (e) { return e.alive && e.hp > 0; }); }
-  function targets(a, origin) { return living(a).filter(function (e) { return e.active; }).sort(function (x, y) { return dist(x, origin || a.player) - dist(y, origin || a.player); }); }
+  // In-place compaction: per-frame arrays keep their identity, no filter()
+  // allocation each frame on low-end phones.
+  function compact(list, keep) { var w = 0; for (var i = 0; i < list.length; i++) if (keep(list[i])) list[w++] = list[i]; list.length = w; return list; }
+  function living(a) { var out = []; for (var i = 0; i < a.enemies.length; i++) { var e = a.enemies[i]; if (e.alive && e.hp > 0) out.push(e); } return out; }
+  function targets(a, origin) {
+    var o = origin || a.player, out = [];
+    for (var i = 0; i < a.enemies.length; i++) { var e = a.enemies[i]; if (e.alive && e.hp > 0 && e.active) { e._td = dist(e, o); out.push(e); } }
+    out.sort(function (x, y) { return x._td - y._td; }); return out;
+  }
   function updateTarget(a) { var list = targets(a); a.targetId = list.length && dist(list[0], a.player) <= RANGE + list[0].r ? list[0].id : null; }
   function hurtActor(a, actor, amount) {
     var actual = Math.min(actor.hp, amount); actor.hp -= actual; actor.hurt = 0.18;
@@ -751,7 +758,7 @@
       projectile(run, a, shot.ownerId, shot.x, shot.y, shot.angle, shot.speed, shot.damage,
         { r: shot.r, color: shot.color, shape: shot.shape, source: 'boss', life: 5 });
     });
-    a.bossShots = a.bossShots.filter(function (shot) { return !shot.fired; });
+    compact(a.bossShots, function (shot) { return !shot.fired; });
   }
   function alternateBossPattern(run, a, boss, intent, turn, phase) {
     var damage = intent.damage, stronger = phase === 2, p = a.player;
@@ -1228,7 +1235,7 @@
         }
       }
     });
-    a.hazards = a.hazards.filter(function (h) { return h.life > 0; });
+    compact(a.hazards, function (h) { return h.life > 0; });
     a.projectiles.forEach(function (b) {
       var dx = b.vx * dt * motionScale, dy = b.vy * dt * motionScale;
       var steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(4, b.r)));
@@ -1242,7 +1249,7 @@
       }
       b.life -= dt;
     });
-    a.projectiles = a.projectiles.filter(function (b) { return b.life > 0; });
+    compact(a.projectiles, function (b) { return b.life > 0; });
   }
   function dashBurst(run, a) {
     effect(a, 'dash', a.player.x, a.player.y, { r: has(run, 'thunderstep') ? 100 : 25, color: '#a3d9ff' });
@@ -1252,7 +1259,7 @@
     var a = ensure(run); if (!a) return run.arena || null;
     var raw = Number(deltaSeconds), dt = Number.isFinite(raw) ? clamp(raw, 0, 0.1) : 0;
     if (!dt) return a;
-    input = input || {}; var p = a.player;
+    input = input || {}; var p = a.player; a.touchInput = !!input.mobile;
     if (BossDisruption) BossDisruption.tick(run,a,dt);
     if (BossEvolution && a.spellClash) BossEvolution.tick(run,a,dt,{damage:directDamage,hurt:function(r,area,dmg){applyHit(r,area,dmg,{source:'clash'});},effect:effect});
     var introActive = a.introRemaining > 0, staggered = (p.staggerTime || 0) > 0;
@@ -1345,7 +1352,7 @@
     updateHazards(run, a, worldDt, motionScale);
     if (CompanionAI && run.status === 'combat') CompanionAI.postCombat(run, a, worldDt, effect);
     if (bossBody) { run.enemy.action = bossBody.action; run.enemy.counterWindow = bossBody.counterWindow || 0; run.enemy.perfectWindow = bossBody.perfectWindow || 0; run.enemy.counterReady = !!bossBody.counterReady; }
-    a.effects.forEach(function (e) { e.life -= dt; }); a.effects = a.effects.filter(function (e) { return e.life > 0; });
+    for (var ei = 0; ei < a.effects.length; ei++) a.effects[ei].life -= dt; compact(a.effects, function (e) { return e.life > 0; });
     updateTarget(a); return a;
   }
   function cast(run, text) {
