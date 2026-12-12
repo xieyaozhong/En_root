@@ -133,6 +133,7 @@
         if (pending.perfect) {
           run.feel.perfect += 1; lastPerfectAt = performance.now();
           FX.perfect(pending);
+          try { window.dispatchEvent(new CustomEvent('word-relic:perfect-cast')); } catch (e) {}
         }
       }
     } catch (e) {}
@@ -296,7 +297,7 @@
    * ------------------------------------------------------------------ */
   const FX = {
     nums: [], parts: [], rings: [], banner: null, combo: { value: 0, pop: 0, seen: 0, fade: 0 },
-    prev: null, lastTime: null, heart: 0, perfectQueue: [],
+    prev: null, lastTime: null, heart: 0, perfectQueue: [], perfectGlow: 0,
     perfect(p) { this.perfectQueue.push(p); },
     reset() { this.nums = []; this.parts = []; this.rings = []; this.banner = null; ghosts.list = []; },
     num(x, y, text, style) {
@@ -363,6 +364,7 @@
       FX.ring(x, y - 6, '#ffd27a', 14, 90, 0.5, 4);
       FX.ring(cur.px, cur.py - 30, '#ffd27a', 10, 70, 0.4, 3);
       renderer.flash = Math.max(renderer.flash || 0, 0.35); renderer.flashKind = renderer.flashKind || 'signature';
+        if (!reduced()) FX.perfectGlow = 1;
     }
   }
 
@@ -376,6 +378,77 @@
     }
   }
 
+  /* Chapter ambience: drifting motes + a breathing fog tint per region.
+   * Capped well under the combat particle budget; reduced-motion keeps a
+   * static tint only. Shapes: spores, pages, ash, petals/stardust. */
+  const AMBIENCE = [
+    { tint: 'rgba(117,219,160,', mote: '#b8f2c8', shape: 'spore' },
+    { tint: 'rgba(157,155,255,', mote: '#cfd0ff', shape: 'page' },
+    { tint: 'rgba(255,145,116,', mote: '#ffc4a8', shape: 'ash' },
+    { tint: 'rgba(239,178,227,', mote: '#ffd9f2', shape: 'petal' }
+  ];
+  const motes = [];
+  function drawAmbience(c, run, dt, t, still) {
+    if (!run) return;
+    const region = clamp(Math.floor(run.region || 0), 0, 3), amb = AMBIENCE[region];
+    const breath = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.35 + region);
+    const grad = c.createRadialGradient(W / 2, H * 0.42, H * 0.2, W / 2, H * 0.5, W * 0.72);
+    grad.addColorStop(0, amb.tint + '0)');
+    grad.addColorStop(1, amb.tint + (0.05 + breath * 0.045).toFixed(3) + ')');
+    c.fillStyle = grad; c.fillRect(0, 0, W, H);
+    if (still) return;
+    const target = run.status === 'combat' ? 26 : 40;
+    while (motes.length < target) motes.push({
+      x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.4,
+      vx: (Math.random() - 0.5) * 14, vy: region === 1 ? 9 + Math.random() * 12 : region === 2 ? -6 - Math.random() * 9 : -4 - Math.random() * 8,
+      phase: Math.random() * Math.PI * 2, spin: (Math.random() - 0.5) * 1.6
+    });
+    if (motes.length > target) motes.length = target;
+    c.fillStyle = amb.mote;
+    for (const m of motes) {
+      m.x += (m.vx + Math.sin(t * 0.7 + m.phase) * 7) * dt;
+      m.y += m.vy * dt;
+      if (m.y < -8) { m.y = H + 8; m.x = Math.random() * W; }
+      if (m.y > H + 8) { m.y = -8; m.x = Math.random() * W; }
+      if (m.x < -8) m.x = W + 8; else if (m.x > W + 8) m.x = -8;
+      c.globalAlpha = 0.16 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.3 + m.phase * 3));
+      if (amb.shape === 'page') {
+        c.save(); c.translate(m.x, m.y); c.rotate(Math.sin(t * m.spin + m.phase) * 0.9);
+        c.fillRect(-m.r * 1.7, -m.r * 0.6, m.r * 3.4, m.r * 1.2); c.restore();
+      } else if (amb.shape === 'petal') {
+        c.save(); c.translate(m.x, m.y); c.rotate(t * m.spin + m.phase);
+        c.beginPath(); c.ellipse(0, 0, m.r * 1.9, m.r * 0.8, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      } else {
+        c.beginPath(); c.arc(m.x, m.y, m.r, 0, Math.PI * 2); c.fill();
+        if (amb.shape === 'spore') { c.globalAlpha *= 0.35; c.beginPath(); c.arc(m.x, m.y, m.r * 2.6, 0, Math.PI * 2); c.fill(); }
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* Chant glow: a rune ring around the player fills as letters land. */
+  function drawChantGlow(c, run, t, still) {
+    if (!run || run.status !== 'combat' || !run.arena || !run.spell) return;
+    const input = $('spellInput'), typed = input ? input.value : '';
+    if (!typed) return;
+    const word = String(run.spell.word || '');
+    let matched = 0;
+    while (matched < Math.min(typed.length, word.length) && typed[matched].toLowerCase() === word[matched].toLowerCase()) matched++;
+    if (!matched) return;
+    const p = run.arena.player, ratio = matched / Math.max(1, word.length);
+    const radius = 34 + ratio * 26 + (still ? 0 : Math.sin(t * 4) * 2);
+    c.save();
+    c.globalAlpha = 0.25 + ratio * 0.55;
+    c.strokeStyle = ratio >= 1 ? '#ffd27a' : '#c9f3e0'; c.lineWidth = 2;
+    c.beginPath(); c.arc(p.x, p.y - 26, radius, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2); c.stroke();
+    c.fillStyle = ratio >= 1 ? '#ffd27a' : '#eafff2';
+    for (let i = 0; i < matched; i++) {
+      const a = -Math.PI / 2 + (i / Math.max(1, word.length)) * Math.PI * 2 + (still ? 0 : t * 0.6);
+      c.beginPath(); c.arc(p.x + Math.cos(a) * radius, p.y - 26 + Math.sin(a) * radius, 2.4, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
+
   function drawLayer(renderer, scene, dtRaw) {
     const c = renderer.ctx; if (!c) return;
     const run = scene && scene.run, paused = !!(scene && scene.paused), dt = paused ? 0 : dtRaw;
@@ -384,7 +457,9 @@
     const shake = renderer.shake || 0, t = renderer.clock || 0;
     if (!still && shake > 0) c.translate(Math.round(Math.sin(t * 73) * shake * 3), Math.round(Math.cos(t * 91) * shake * 2));
 
+    drawAmbience(c, run, dt, t, still);
     ghosts.draw(c, dt);
+    drawChantGlow(c, run, t, still);
 
     // Rings
     for (const r of FX.rings) {
@@ -452,6 +527,13 @@
       }
     }
 
+    if (FX.perfectGlow > 0) {
+      FX.perfectGlow = Math.max(0, FX.perfectGlow - dt * 2.4);
+      const glow = c.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, W * 0.7);
+      glow.addColorStop(0, 'rgba(255,210,122,' + (FX.perfectGlow * 0.16).toFixed(3) + ')');
+      glow.addColorStop(1, 'rgba(255,210,122,0)');
+      c.fillStyle = glow; c.fillRect(0, 0, W, H);
+    }
     c.restore();
 
     // Low-HP heartbeat: a CSS layer over the arena, so the GPU blends it instead of the canvas.

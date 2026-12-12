@@ -206,7 +206,7 @@
       this._disposed = false;
       this._volume = 0.55;
       this._scene = { region: 0, combat: false, boss: false, bossId: '', phase: 1, paused: false, focus: false,
-        npcId: '', story: false, romance: false };
+        npcId: '', story: false, romance: false, intensity: 0 };
       this._context = null;
       this._nodes = [];
       this._voices = new Set();
@@ -323,6 +323,7 @@
       if (typeof scene.bossId === 'string' || scene.bossId === null) next.bossId = bossKey(scene.bossId);
       if (previous.bossId !== next.bossId || (!previous.boss && next.boss)) next.phase = 1;
       if (Number.isFinite(scene.phase)) next.phase = scene.phase >= 2 ? 2 : 1;
+      if (Number.isFinite(scene.intensity)) next.intensity = clamp(scene.intensity, 0, 1);
       this._scene = next;
       // Focus means the player's limited chanting mode, not browser focus.
       // Keep the soundtrack playing while moving; soften it during typing.
@@ -332,7 +333,7 @@
         this._nextTime = this._context ? this._context.currentTime + 0.055 : 0;
         // Overlap the old release with the new first chord for a gentle scene
         // transition. One-shot effects retain their original release times.
-        this._stopVoices('music', false, 0.16);
+        this._stopVoices('music', false, 0.16); this._stopVoices('ambience', false, 0.3);
       }
       this._reconcile();
       this._emitStatus();
@@ -345,18 +346,31 @@
       this._reconcile();
     }
 
-    sfx(kind) {
+    sfx(kind, options) {
       if (!this._canPlay() || !this._playing) return false;
-      const aliases = { attack: 'cast', damage: 'hit', shield: 'heal', signature: 'cast',
-        boss_intro: 'bossIntro', boss_phase: 'bossPhase', boss_death: 'bossDeath', player_death: 'playerDeath' };
+      const opts = options && typeof options === 'object' ? options : {};
+      const aliases = { attack: 'cast', damage: 'hit', boss_intro: 'bossIntro', boss_phase: 'bossPhase',
+        boss_death: 'bossDeath', player_death: 'playerDeath' };
       kind = aliases[kind] || kind;
       if (!['cast', 'dash', 'hit', 'heal', 'win', 'loot', 'error', 'bossIntro', 'bossPhase', 'bossDeath', 'playerDeath', 'echo',
-        'windup', 'swing', 'recover', 'perfect-dodge', 'ritual-start', 'ritual-step', 'ritual-break', 'ritual-fail'].includes(kind)) return false;
+        'windup', 'swing', 'recover', 'perfect-dodge', 'ritual-start', 'ritual-step', 'ritual-break', 'ritual-fail',
+        'chant-letter', 'chant-wrong', 'chant-ready', 'perfect-cast', 'fast-cast', 'signature-cast', 'root-cast',
+        'clash-tap', 'clash-win', 'clash-lose', 'combo', 'shield-up', 'room-clear', 'reward', 'camp', 'shop',
+        'affinity', 'summon', 'veil', 'seal-step', 'seal-complete', 'heartbeat'].includes(kind)) return false;
       const now = this._context.currentTime + 0.008;
       const dramatic = ['win', 'bossIntro', 'bossPhase', 'bossDeath', 'playerDeath'].includes(kind);
-      if (this._lastSfx[kind] !== undefined && now - this._lastSfx[kind] < (dramatic ? 0.8 : 0.07)) return false;
+      const rapid = ['chant-letter', 'clash-tap', 'combo'].includes(kind);
+      if (this._lastSfx[kind] !== undefined && now - this._lastSfx[kind] < (dramatic ? 0.8 : rapid ? 0.028 : 0.07)) return false;
       this._lastSfx[kind] = now;
-      const root = scoreFor(this._scene).tonic + 24;
+      const score = scoreFor(this._scene);
+      const root = score.tonic + 24;
+      // Spatial cues: callers may pass pan (-1..1) and distance (arena px);
+      // gain falls off smoothly so far telegraphs stay audible but quiet.
+      const pan = Number.isFinite(opts.pan) ? clamp(opts.pan, -0.85, 0.85) : 0;
+      const distGain = Number.isFinite(opts.distance) ? clamp(260 / (260 + Math.max(0, opts.distance)), 0.35, 1) : 1;
+      const step = Number.isFinite(opts.step) ? Math.max(0, Math.floor(opts.step)) : 0;
+      const progress = Number.isFinite(opts.progress) ? clamp(opts.progress, 0, 1) : 0;
+      const ladder = n => this._degree(score, n, 2);
       if (kind === 'cast') {
         this._tone(root + 7, now, 0.10, { channel: 'sfx', wave: 'square', gain: 0.065, slide: root + 19, cutoff: 3600 });
         this._tone(root + 12, now + 0.035, 0.16, { channel: 'sfx', wave: 'triangle', gain: 0.06 });
@@ -387,11 +401,11 @@
           channel: 'sfx', wave: fallen ? 'triangle' : 'sine', gain: 0.05, pan: i % 2 ? 0.15 : -0.15 }));
       } else if (kind === 'windup') {
         // One rising metal cue marks commitment; it does not repeat every frame.
-        this._tone(root - 7, now, 0.28, { channel: 'sfx', wave: 'triangle', gain: 0.045, slide: root + 1, cutoff: 1900 });
-        this._noise(now, 0.18, 0.025, 2500, 'sfx', 'bandpass');
+        this._tone(root - 7, now, 0.28, { channel: 'sfx', wave: 'triangle', gain: 0.05 * distGain, slide: root + 1, cutoff: 1900, pan });
+        this._noise(now, 0.18, 0.028 * distGain, 2500, 'sfx', 'bandpass', pan);
       } else if (kind === 'swing') {
-        this._noise(now, 0.20, 0.075, 2300, 'sfx', 'bandpass');
-        this._tone(root + 7, now, 0.15, { channel: 'sfx', wave: 'sawtooth', gain: 0.035, slide: root - 17, cutoff: 1500 });
+        this._noise(now, 0.20, 0.075 * distGain, 2300, 'sfx', 'bandpass', pan);
+        this._tone(root + 7, now, 0.15, { channel: 'sfx', wave: 'sawtooth', gain: 0.038 * distGain, slide: root - 17, cutoff: 1500, pan });
       } else if (kind === 'recover' || kind === 'perfect-dodge') {
         const precise = kind === 'perfect-dodge';
         (precise ? [7, 19, 24] : [7, 12]).forEach((note, i) => this._tone(root + note, now + i * 0.055, 0.22, {
@@ -413,6 +427,80 @@
       } else if (kind === 'echo') {
         [0, 0.1, 0.2].forEach((delay, i) => this._tone(root + 12 + i * 7, now + delay, 0.25, {
           channel: 'sfx', wave: 'sine', gain: 0.065 / (i + 1), pan: i % 2 ? 0.3 : -0.3, slide: root + 19 + i * 7 }));
+      } else if (kind === 'chant-letter') {
+        // Each correct letter climbs the chapter scale, so a finished word
+        // lands as a small melody in the region's own mode.
+        const note = ladder(step);
+        this._tone(note, now, 0.22, { channel: 'sfx', wave: 'sine', gain: 0.055, cutoff: 4200 });
+        this._tone(note + 12, now, 0.14, { channel: 'sfx', wave: 'triangle', gain: 0.018, cutoff: 5200 });
+        this._noise(now, 0.03, 0.012, 5200, 'sfx', 'highpass');
+      } else if (kind === 'chant-wrong') {
+        // A muted thud, deliberately not harsh: a typo should not break flow.
+        this._tone(root - 5, now, 0.16, { channel: 'sfx', wave: 'triangle', gain: 0.05, slide: root - 12, cutoff: 900 });
+        this._noise(now, 0.07, 0.02, 700, 'sfx', 'lowpass');
+      } else if (kind === 'chant-ready') {
+        [ladder(step), ladder(step + 2)].forEach((note, i) =>
+          this._tone(note, now + i * 0.06, 0.3, { channel: 'sfx', wave: 'sine', gain: 0.05, cutoff: 4600 }));
+      } else if (kind === 'perfect-cast') {
+        [0, 7, 12, 16, 19, 24].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.045, 0.55, { channel: 'sfx', wave: i % 2 ? 'triangle' : 'sine', gain: 0.055, cutoff: 4800, pan: (i - 2.5) * 0.09 }));
+        this._noise(now, 0.35, 0.03, 6400, 'sfx', 'highpass');
+      } else if (kind === 'fast-cast') {
+        [7, 12, 19].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.04, 0.26, { channel: 'sfx', wave: 'triangle', gain: 0.055, cutoff: 4200 }));
+      } else if (kind === 'signature-cast') {
+        this._tone(root - 12, now, 0.5, { channel: 'sfx', wave: 'sawtooth', gain: 0.04, slide: root, cutoff: 1600 });
+        [0, 7, 12].forEach((note, i) =>
+          this._tone(root + note, now + 0.05 + i * 0.06, 0.5, { channel: 'sfx', wave: 'triangle', gain: 0.06, detune: i === 1 ? 5 : -4, cutoff: 3400 }));
+      } else if (kind === 'root-cast') {
+        this._tone(root + 12, now, 0.18, { channel: 'sfx', wave: 'square', gain: 0.035, slide: root + 24, cutoff: 3800 });
+        this._noise(now, 0.12, 0.04, 3000, 'sfx', 'bandpass');
+      } else if (kind === 'clash-tap') {
+        const note = ladder(Math.floor(progress * 10));
+        this._tone(note, now, 0.16, { channel: 'sfx', wave: 'square', gain: 0.035 + progress * 0.035, cutoff: 3600 });
+        this._noise(now, 0.05, 0.025 + progress * 0.03, 2600, 'sfx', 'bandpass');
+        if (progress > 0.7) this._tone(38, now, 0.14, { channel: 'sfx', wave: 'sine', gain: 0.09, slide: 30 });
+      } else if (kind === 'clash-win' || kind === 'clash-lose') {
+        const won = kind === 'clash-win';
+        (won ? [0, 7, 12, 19] : [12, 7, 3, -2]).forEach((note, i) =>
+          this._tone(root + note, now + i * 0.07, 0.4, { channel: 'sfx', wave: won ? 'triangle' : 'sawtooth', gain: 0.055, cutoff: won ? 3800 : 1200 }));
+        this._noise(now, 0.3, 0.05, won ? 4200 : 900, 'sfx', won ? 'highpass' : 'lowpass');
+      } else if (kind === 'combo') {
+        const level = clamp(Number.isFinite(opts.combo) ? Math.floor(opts.combo) : step, 0, 8);
+        this._tone(ladder(level + 2), now, 0.2, { channel: 'sfx', wave: 'sine', gain: 0.04 + level * 0.004, cutoff: 4600 });
+      } else if (kind === 'shield-up') {
+        [12, 19, 24].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.05, 0.32, { channel: 'sfx', wave: 'sine', gain: 0.045, cutoff: 5200 }));
+      } else if (kind === 'room-clear') {
+        [0, 4, 7, 12].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.09, 0.5, { channel: 'sfx', wave: 'triangle', gain: 0.055, cutoff: 3600 }));
+      } else if (kind === 'reward') {
+        [19, 24, 28].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.055, 0.3, { channel: 'sfx', wave: 'sine', gain: 0.05, cutoff: 5600, pan: (i - 1) * 0.18 }));
+      } else if (kind === 'camp') {
+        [0, 7, 12].forEach(note =>
+          this._tone(root - 12 + note, now, 0.9, { channel: 'sfx', wave: 'sine', gain: 0.045, attack: 0.08, cutoff: 1200 }));
+        this._noise(now, 0.7, 0.018, 900, 'sfx', 'lowpass');
+      } else if (kind === 'shop') {
+        [24, 19].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.07, 0.22, { channel: 'sfx', wave: 'square', gain: 0.028, cutoff: 5200 }));
+      } else if (kind === 'affinity') {
+        [7, 12, 16].forEach((note, i) =>
+          this._tone(root + note, now + i * 0.08, 0.42, { channel: 'sfx', wave: 'sine', gain: 0.045, cutoff: 4200, pan: (i - 1) * 0.12 }));
+      } else if (kind === 'summon') {
+        this._tone(root - 12, now, 0.45, { channel: 'sfx', wave: 'sawtooth', gain: 0.04, slide: root + 7, cutoff: 1500, pan });
+        this._noise(now, 0.4, 0.04, 1800, 'sfx', 'bandpass', pan);
+      } else if (kind === 'veil') {
+        this._tone(root + 12, now, 0.5, { channel: 'sfx', wave: 'sine', gain: 0.05, slide: root - 2, cutoff: 800, pan });
+        this._noise(now, 0.45, 0.03, 600, 'sfx', 'lowpass', pan);
+      } else if (kind === 'seal-step' || kind === 'seal-complete') {
+        const notes = kind === 'seal-complete' ? [0, 7, 12, 19] : [12, 19];
+        notes.forEach((note, i) =>
+          this._tone(root + note, now + i * 0.06, 0.38, { channel: 'sfx', wave: 'sine', gain: 0.055, cutoff: 4200 }));
+      } else if (kind === 'heartbeat') {
+        const urgency = progress;
+        this._tone(36, now, 0.16, { channel: 'sfx', wave: 'sine', gain: 0.05 + urgency * 0.06, slide: 28 });
+        this._tone(34, now + 0.16, 0.13, { channel: 'sfx', wave: 'sine', gain: 0.035 + urgency * 0.045, slide: 27 });
       } else {
         this._tone(root, now, 0.12, { channel: 'sfx', wave: 'triangle', gain: 0.075 });
         this._tone(root - 1, now + 0.13, 0.17, { channel: 'sfx', wave: 'triangle', gain: 0.065 });
@@ -507,11 +595,9 @@
         this._playing = true; this._silenced = false;
         this._ramp(this._gate.gain, 1, 0.05);
       }
-      if (this._musicEnabled && this._timer === null) {
+      if (this._timer === null) {
         this._nextTime = this._context.currentTime + 0.045;
         this._schedule(); this._timer = global.setInterval(() => this._schedule(), 25);
-      } else if (!this._musicEnabled && this._timer !== null) {
-        global.clearInterval(this._timer); this._timer = null;
       }
     }
 
@@ -593,13 +679,13 @@
         const pan = context.createStereoPanner(); pan.pan.value = opts.pan;
         output.connect(pan); output = pan; nodes.push(pan);
       }
-      output.connect(channel === 'sfx' ? this._effects : this._music);
+      output.connect(channel === 'music' ? this._music : this._effects);
       const voice = this._track(oscillator, envelope, nodes, channel);
       try { oscillator.start(when); oscillator.stop(when + duration + 0.015); }
       catch (_) { voice.cleanup(); }
     }
 
-    _noise(when, duration, gain, cutoff, channel, type) {
+    _noise(when, duration, gain, cutoff, channel, type, pan) {
       if (!this._context || this._voices.size >= MAX_VOICES) return;
       const context = this._context, source = context.createBufferSource();
       const envelope = context.createGain(), filter = context.createBiquadFilter();
@@ -609,8 +695,13 @@
       envelope.gain.linearRampToValueAtTime(gain, when + (channel === 'sfx' ? 0.003 : 0.005));
       envelope.gain.exponentialRampToValueAtTime(0.0001, when + duration);
       source.connect(filter); filter.connect(envelope);
-      envelope.connect(channel === 'sfx' ? this._effects : this._music);
-      const voice = this._track(source, envelope, [source, filter, envelope], channel || 'music');
+      let output = envelope; const nodes = [source, filter, envelope];
+      if (pan && this._context.createStereoPanner) {
+        const panner = this._context.createStereoPanner(); panner.pan.value = clamp(pan, -0.85, 0.85);
+        output.connect(panner); output = panner; nodes.push(panner);
+      }
+      output.connect(channel === 'music' ? this._music : this._effects);
+      const voice = this._track(source, envelope, nodes, channel || 'music');
       try { source.start(when); source.stop(when + duration + 0.01); }
       catch (_) { voice.cleanup(); }
     }
@@ -623,7 +714,6 @@
 
     _schedule() {
       if (!this._canPlay()) { this._halt(); return; }
-      if (!this._musicEnabled) return;
       const now = this._context.currentTime;
       // Returning from a suspended tab never generates a catch-up burst.
       if (this._nextTime < now - 0.2) this._nextTime = now + 0.035;
@@ -632,10 +722,47 @@
         const theme = scoreFor(this._scene);
         const tempo = tempoFor(this._scene, theme);
         const sixteenth = 60 / tempo / 4;
-        if (this._scene.boss) this._playBossStep(theme, this._step, this._nextTime, sixteenth);
-        else this._playStep(theme, this._step, this._nextTime, sixteenth);
+        if (this._musicEnabled) {
+          if (this._scene.boss) this._playBossStep(theme, this._step, this._nextTime, sixteenth);
+          else this._playStep(theme, this._step, this._nextTime, sixteenth);
+        }
+        this._playAmbience(this._step, this._nextTime, sixteenth);
         this._step = (this._step + 1) % 512; // Four eight-bar movements.
         this._nextTime += sixteenth;
+      }
+    }
+
+    // Procedural chapter ambience, one sparse layer per region. Deterministic
+    // per step so loops feel composed rather than random; quieter in combat
+    // and near-silent under a boss so telegraphs stay clear.
+    _playAmbience(step, when, unit) {
+      const scene = this._scene, bar = Math.floor(step / 16), tick = step % 16;
+      const level = scene.boss ? 0.25 : scene.combat ? 0.55 : 1;
+      const seed = Math.sin(step * 127.1 + scene.region * 311.7) * 43758.5453;
+      const rand = seed - Math.floor(seed);
+      const pan = rand * 1.2 - 0.6;
+      if (scene.region === 0) { // 苔光秘林: crickets + drips
+        if (tick === 6 || tick === 14) {
+          for (let i = 0; i < 3; i++) this._tone(93 + (bar % 3), when + i * unit * 0.9, unit * 0.5,
+            { channel: 'ambience', wave: 'sine', gain: 0.008 * level, cutoff: 7000, pan });
+        }
+        if (tick === 10 && bar % 2 === 1) this._tone(84, when, 0.28,
+          { channel: 'ambience', wave: 'sine', gain: 0.02 * level, slide: 72, cutoff: 3200, pan: -pan });
+      } else if (scene.region === 1) { // 碎月書庫: page turns + distant bell
+        if (tick === 4 && bar % 2 === 0) this._noise(when, 0.4, 0.016 * level, 2400, 'ambience', 'bandpass', pan);
+        if (tick === 0 && bar % 4 === 3) this._tone(57, when, 2.2,
+          { channel: 'ambience', wave: 'sine', gain: 0.028 * level, attack: 0.01, cutoff: 1800, pan: 0.3 });
+      } else if (scene.region === 2) { // 失名王座: wind + low hum
+        if (tick === 0 && bar % 2 === 0) this._noise(when, unit * 15, 0.02 * level, 420, 'ambience', 'lowpass', pan * 0.5);
+        if (tick === 8 && bar % 4 === 1) this._tone(38, when, unit * 7,
+          { channel: 'ambience', wave: 'sine', gain: 0.03 * level, attack: 0.3, cutoff: 500, slide: 37 });
+      } else { // 星誓花庭: sparse bells + shimmer
+        if ((tick === 2 || tick === 10) && bar % 2 === 0) {
+          const theme = THEMES[3];
+          this._tone(this._degree(theme, [4, 6, 8, 9][bar % 4], 2), when, 1.1,
+            { channel: 'ambience', wave: 'sine', gain: 0.022 * level, cutoff: 5200, pan });
+        }
+        if (tick === 14 && bar % 4 === 2) this._noise(when, 0.5, 0.008 * level, 7600, 'ambience', 'highpass', -pan);
       }
     }
 
@@ -743,7 +870,7 @@
       if (combat && tick % 2 === 0) {
         const arpeggio = bar % 2 ? [7, 4, 2, 4] : [0, 2, 4, 7];
         this._tone(degree(root + arpeggio[(tick / 2) % 4], 2), when, unit * 0.72, {
-          wave: 'triangle', gain: 0.016, cutoff: 2000, pan: 0.23, release: unit * 0.35
+          wave: 'triangle', gain: 0.010 + this._scene.intensity * 0.012, cutoff: 2000, pan: 0.23, release: unit * 0.35
         });
       }
 

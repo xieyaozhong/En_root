@@ -63,3 +63,11 @@
   .feel-up>button{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.feel-perfect-chip{transition:none}}
+
+/* Chant progress glow: the panel lights up as letters land (driven by
+   --chant-progress from dungeon.js paintLetters). */
+.chant-qte{box-shadow:0 0 calc(var(--chant-progress,0)*22px) rgba(201,243,224,calc(var(--chant-progress,0)*.45))}
+.chant-qte.qte-ready{box-shadow:0 0 26px rgba(255,210,122,.55)}
+.qte-letter.correct,.qte-letter.matched{text-shadow:0 0 8px rgba(201,243,224,.9)}
+#actionPanel.is-chanting{box-shadow:inset 0 0 calc(var(--chant-progress,0)*34px) rgba(201,243,224,calc(var(--chant-progress,0)*.16))}
+@media(prefers-reduced-motion:reduce){.chant-qte,#actionPanel.is-chanting{box-shadow:none}}

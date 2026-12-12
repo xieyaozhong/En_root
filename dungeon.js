@@ -67,7 +67,7 @@
   let run = null, receipt = null, saved = null, selectedWord = '', paused = false, busy = false, finished = false;
   let lastTime = 0, lastPaint = 0, saveClock = 0, audioEnabled = audioPreferences.enabled, musicEnabled=audioPreferences.music, sessionHeld = false, persistenceBroken = false;
   let logSignature = '', sidebarSignature = '', actionSignature = '', settlementPromise = null, releaseSession = null;
-  let chanting = false, dashQueued = false, chosenDifficulty = 'standard';
+  let chanting = false, dashQueued = false, chosenDifficulty = 'standard', lastHeartbeatAt = 0;
   let hapticsEnabled=audioPreferences.haptics,feedbackArena=null,feedbackHit=0,feedbackCast=0,lastVibration=0;
   let immersive=false, immersiveTouch=false, screenBusy=false, nativeScreen=false, orientationLocked=false, screenEpoch=0, autoScreenOptOut=false;
   const heldKeys = new Set(), keyTimes = new Map(), tapPulses = new Map();
@@ -86,8 +86,14 @@
   function inConversation(){return explorationStatuses.includes(run?.status) && !!run?.exploration?.dialogId;}
 
   function notify(message, error) { $('feedback').textContent = message || ''; $('feedback').classList.toggle('error', !!error); }
-  function tone(kind) {
-    if(audioEnabled)soundtrack.sfx(['attack','shield','signature'].includes(kind)?'cast':kind==='damage'?'hit':kind);
+  function tone(kind, options) {
+    if(audioEnabled)soundtrack.sfx(kind==='attack'?'cast':kind==='signature'?'signature-cast':kind==='damage'?'hit':kind,options);
+  }
+  // Spatial cue for an arena actor: pan by screen position, soften by range.
+  function actorCue(actor) {
+    const player=run?.arena?.player;
+    if(!actor || !player)return undefined;
+    return {pan:Math.max(-.85,Math.min(.85,(actor.x-player.x)/420)),distance:Math.hypot(actor.x-player.x,actor.y-player.y)};
   }
   function saveAudioPreferences() {
     try {localStorage.setItem('enroot_dungeon_audio_v2',JSON.stringify({enabled:audioEnabled,music:musicEnabled,haptics:hapticsEnabled,volume:soundtrack.volume}));}catch(_){}
@@ -126,19 +132,26 @@
   }
   function syncAudio() {
     const isBoss=run?.enemy?.kind==='boss' && run?.status==='combat';
-    soundtrack.setScene({region:run?.region || 0,combat:run?.status==='combat',boss:isBoss,bossId:isBoss?(run.enemy.npcId || run.enemy.id):null,phase:run?.enemy?.phase || 1,paused:paused || document.hidden,focus:chanting,npcId:inConversation()?run?.npc?.id:'',story:!!run?.bondQuest?.active,romance:!!run?.relationship?.dating});
+    const alive=run?.arena?.enemies?.filter(enemy=>enemy.alive).length || 0;
+    const intensity=run?.status!=='combat'?0:isBoss?(run.enemy.phase===2?1:.8):Math.min(.75,.3+alive*.12);
+    soundtrack.setScene({region:run?.region || 0,combat:run?.status==='combat',boss:isBoss,bossId:isBoss?(run.enemy.npcId || run.enemy.id):null,phase:run?.enemy?.phase || 1,paused:paused || document.hidden,focus:chanting,intensity,npcId:inConversation()?run?.npc?.id:'',story:!!run?.bondQuest?.active,romance:!!run?.relationship?.dating});
     paintAudioStatus();
   }
   function presentation() {
     if(presentationRun!==run){presentationRun=run;presentedCombat='';presentedPhase=0;presentedStatus='';lastEchoEffect='';}
     if(!run)return;
+    // Low-HP heartbeat, paired with the feel layer's vignette pulse.
+    if(run.status==='combat' && !paused && run.player.hp>0){
+      const ratio=run.player.hp/Math.max(1,run.player.maxHp),nowMs=performance.now();
+      if(ratio<=0.3 && nowMs-lastHeartbeatAt>1050-ratio*450){lastHeartbeatAt=nowMs;tone('heartbeat',{progress:1-ratio/0.3});}
+    }
     impactFeedback();
     const key=run.arena?.key || `${run.encounter}:${run.enemy?.id}`,isBoss=run.enemy?.kind==='boss';
     if(run.status==='combat'){
       const cue=run.arena?.cue;
       if(cueArena!==run.arena){cueArena=run.arena;cueId='';}
       if(cue && cueId!==cue.id){
-        cueId=cue.id;tone(cue.kind);
+        cueId=cue.id;tone(cue.kind,actorCue(run.enemy));
         if(cue.kind==='ritual-start')notify('首領正在編織強咒！按詠唱，連續完成三組封咒。');
         if(cue.kind==='ritual-fail'){notify('封咒逾時，強咒爆發！',true);$('castFeedback').textContent='封咒失敗 · 強咒爆發';castFeedbackUntil=performance.now()+1100;}
         if(cue.kind==='perfect-dodge'){$('castFeedback').textContent=run.enemy.counterReady?'✦ 精準閃避 · 連段未完':'✦ 精準閃避 · 抓住反擊時機';castFeedbackUntil=performance.now()+900;}
@@ -332,13 +345,13 @@
       $('castFeedback').textContent=result.won?'✦ 法術對決勝利 · 首領破防':'法術對決失敗 · 受到反噬';
       castFeedbackUntil=performance.now()+1100;
       notify(result.won?'法術對決勝利！抓住首領失衡的機會反擊。':'法術對決失敗！下次連打更快可以反制。',!result.won);
-      tone(result.won?'heal':'damage');
+      tone(result.won?'clash-win':'clash-lose');
     }
   }
   function mashClash(){
     if(!run||paused||persistenceBroken||!run.arena?.spellClash)return;
     const result=Arena.mashClash?.(run);
-    if(result?.ok){renderBossSpell();if(result.taps>=result.needed)persist();}
+    if(result?.ok){tone('clash-tap',{progress:result.needed?result.taps/result.needed:0});renderBossSpell();if(result.taps>=result.needed)persist();}
   }
   function setChant(value) {
     if(!run || run.status!=='combat' || paused || persistenceBroken || run.arena?.player.staggerTime>0 || run.arena?.introRemaining>0)value=false;
@@ -377,7 +390,7 @@
         previousTyped=input.value;
       }
       $('castFeedback').textContent='✦ '+event.name+'！';castFeedbackUntil=performance.now()+1100;
-      tone('hit');
+      tone(event.kind==='veil'?'veil':event.kind==='steal'?'summon':'hit',actorCue(run.enemy));
       if(input)paintLetters();
     }
     const effect=attack?.active(run),warning=area?.disruptionWarning;
@@ -454,7 +467,7 @@
     if(!touchLayout || !chanting || paused || busy || persistenceBroken || run?.status!=='combat' || chantTarget()?.key!==spell.key)return;
     const input=$('spellInput'),candidate=input.value+key;
     if(!Chant.analyze(spell.word,candidate).wrong){input.value=candidate;touchMissUntil=0;paintLetters(true);if(!spell.ritual && Chant.analyze(spell.word,candidate).complete)cast();}
-    else {touchMissUntil=performance.now()+650;$('touchRuneKeys').classList.add('rune-miss');$('touchChantHint').textContent='順序差一點，點亮起的符文即可';tone('error');}
+    else {touchMissUntil=performance.now()+650;$('touchRuneKeys').classList.add('rune-miss');$('touchChantHint').textContent='順序差一點，點亮起的符文即可';tone('chant-wrong');}
   }
   function requestDash() {
     if(!navigable() || paused || persistenceBroken || inConversation() || !Engine.canDash(run) || world()?.player.staggerTime>0)return;
@@ -728,20 +741,22 @@
     if (result && !result.ok) {notify(result.message || '目前無法使用。',true);return;}
     if(run.status==='combat')Arena.ensure(run);
     chanting=false;clearMovement();notify(result?.message || ''); actionSignature=''; render(); persist();
-    if(method==='chooseReward'||method==='buy')tone('loot');else if(method==='useItem')tone(args[0]==='potion'?'heal':'cast');
-    if(['giveGift','talkNpc','confessBond'].includes(method))tone('heal');
-    if(method==='helpNpc')tone('heal');else if(method==='challengeNpc')tone('cast');
+    if(method==='chooseReward')tone('reward');else if(method==='buy')tone('shop');
+    else if(method==='chooseCamp')tone('camp');
+    else if(method==='useItem')tone(args[0]==='potion'?'heal':args[0]==='barrier'?'shield-up':'cast');
+    if(['giveGift','talkNpc','confessBond'].includes(method))tone('affinity');
+    if(method==='helpNpc')tone('affinity');else if(method==='challengeNpc')tone('cast');
     if(method==='challengeNpc'||method==='beginBondQuest')$('gameSurface').scrollIntoView({block:'start'});
     if(navigable() && !inConversation())$('arena').focus({preventScroll:true});
     if(method==='confessBond')openChronicle('lumina-confession');
   }
   function interact() {
     if(!run || paused || busy || persistenceBroken || !explorationStatuses.includes(run.status))return;
-    const wasEvent=run.status==='event';
+    const wasEvent=run.status==='event',wasCamp=run.status==='camp';
     const result=Explore.interact(run);
     if(!result.ok){notify(result.message,true);return;}
     clearMovement();chanting=false;actionSignature='';notify(result.message || '');render();persist();
-    if(wasEvent)tone('loot');
+    if(wasCamp)tone('camp');else if(wasEvent)tone('reward');
     if(inConversation()){$('conversationClose')?.focus({preventScroll:true});$('actionPanel').scrollIntoView({block:'nearest'});}else $('arena').focus({preventScroll:true});
   }
   function closeConversation(){
@@ -823,11 +838,15 @@
     if($('inlineQte')){$('inlineQte').classList.toggle('qte-invalid',state.wrong);$('inlineQte').classList.toggle('qte-ready',state.complete);}
     $('chantQte').classList.toggle('qte-ready',state.complete);$('chantQte').classList.toggle('qte-invalid',state.wrong);
     $('chantQte').dataset.state=state.complete?'ready':state.wrong?'wrong':'typing';
+    $('chantQte').style.setProperty('--chant-progress',String(state.progress || 0));
+    $('actionPanel').style.setProperty('--chant-progress',String(state.progress || 0));
     $('spellInput').setAttribute('aria-invalid',state.wrong?'true':'false');
     if(fromInput && chanting && state.kind!=='idle'){
       $('chantQte').classList.remove('qte-hit','qte-miss');
       $('chantQte').classList.add(state.kind==='wrong'?'qte-miss':'qte-hit');qtePulseUntil=performance.now()+180;
-      if(state.kind==='wrong')tone('error');else if(state.kind==='ready')tone('heal');
+      if(state.kind==='wrong')tone('chant-wrong');
+      else if(state.kind==='ready')tone('chant-ready',{step:Math.max(0,state.matched-1)});
+      else if(state.matched>0)tone('chant-letter',{step:state.matched-1});
     }
     previousTyped=typed;
     paintTouchSpell();
@@ -845,10 +864,12 @@
       const result=Arena.submitInterrupt(run,text);
       if(result.ok){
         if(result.completed){
+          tone('seal-complete');
           notify(result.message || '三重封咒成功！首領失衡，立即反擊。');
           $('castFeedback').textContent='✦ 三重封咒成功 · 反擊！';castFeedbackUntil=performance.now()+1100;
           setChant(false);renderer.burst('shield');actionSignature='';render();$('arena').focus({preventScroll:true});
         }else{
+          tone('seal-step');
           notify('第 '+result.index+' 組封咒完成，繼續下一組！');
           syncChantTarget();paintLetters();renderDuelHUD();updateArenaHUD();
         }
@@ -861,7 +882,10 @@
     notify(result.message || (result.ok?'咒語施放成功。':'拼寫還差一點，請修正後再試。'),!result.ok);
     if(result.ok){
       $('castFeedback').textContent=result.counter?(result.perfect?'✦ 精準反擊 ×2！':'✦ 收勢反擊 ×1.55！'):result.guarded?'首領護勢中 · 等待反擊空檔':result.fast?'✦ 迅捷施法！':'✦ 施法成功！';castFeedbackUntil=performance.now()+850;
-      setChant(false);renderer.burst(type);tone(type);actionSignature='';render();$('arena').focus({preventScroll:true});
+      setChant(false);renderer.burst(type);
+      tone(result.fast?'fast-cast':type==='signature'?'signature-cast':run.spell?.root||run.spell?.name==='詞源飛彈'?'root-cast':type==='shield'?'shield-up':type);
+      if(run.player.combo>=2)tone('combo',{combo:run.player.combo});
+      actionSignature='';render();$('arena').focus({preventScroll:true});
     }
     else {tone('error');$('spellInput')?.setAttribute('aria-invalid','true'); if(run.status!=='combat'){setChant(false);render();}else if(result.message?.includes('射程') || result.message?.includes('下一波')){setChant(false);$('arena').focus({preventScroll:true});}else renderVitals();}
     persist();
@@ -1041,6 +1065,7 @@
   $('soundButton').onclick=()=>{if(audioEnabled && !soundtrack.getStatus().running){void unlockAudio();return;}audioEnabled=!audioEnabled;void soundtrack.setEnabled(audioEnabled).then(paintAudioStatus);saveAudioPreferences();paintAudioStatus();returnToArena();};
   $('audioSettings').onclick=audioSettings;
   soundtrack.onStatusChange=paintAudioStatus;
+  window.addEventListener('word-relic:perfect-cast',()=>tone('perfect-cast'));
   soundtrack.setVolume(audioPreferences.volume);soundtrack.setMusicEnabled(musicEnabled);
   $('musicVolume').value=String(Math.round(audioPreferences.volume*100));
   $('musicVolume').oninput=event=>{soundtrack.setVolume(Number(event.target.value)/100);saveAudioPreferences();paintAudioStatus();};
@@ -1217,7 +1242,7 @@
       impactFeedback();
       syncBossDisruption();
       if((world()?.dashes || 0)>dashesBefore){renderer.burst('dash');tone('dash');}
-      if(before!==run.status){setChant(false);actionSignature='';render();persist();tone(run.status==='won'?'win':run.status==='reward'?'loot':'hit');}
+      if(before!==run.status){setChant(false);actionSignature='';render();persist();tone(run.status==='won'?'win':run.status==='reward'?'room-clear':'hit');}
       if(saveClock>1.5){saveClock=0;persist();}
     }
     if(time-lastPaint>80){lastPaint=time;syncBossDisruption();renderBossSpell();updateBreaker();if(run){renderVitals();if(explorationStatuses.includes(run.status))renderAction();liveCombat();updateArenaHUD();renderLog();renderParty();}}
