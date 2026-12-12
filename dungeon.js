@@ -100,7 +100,7 @@
     feedbackHit=arena.hitSerial || 0;feedbackCast=arena.castHitSerial || 0;
     if(!hurt && !hit)return;
     renderer.burst(hurt?'damage':'impact');
-    if(hurt){tone('hit');if(chanting)setChant(false);$('castFeedback').textContent='受擊硬直 · 正在恢復';castFeedbackUntil=performance.now()+420;}
+    if(hurt){tone('hit');renderVitals();$('castFeedback').textContent=chanting?'受擊硬直 · 已輸入字母保留':'受擊硬直 · 正在恢復';castFeedbackUntil=performance.now()+520;}
     if(hapticsEnabled && !reducedMotion && navigator.vibrate && performance.now()-lastVibration>80){
       lastVibration=performance.now();try{navigator.vibrate(hurt?[25,25,35]:15);}catch(_){}
     }
@@ -889,7 +889,7 @@
     }
     $('bossHealth').textContent=`${Math.ceil(enemy.hp)} / ${enemy.maxHp}${enemy.shield?' · 護盾 '+enemy.shield:''}`;
     $('bossHealthBar').style.width=Math.max(0,enemy.hp/enemy.maxHp*100)+'%';$('bossBanner').dataset.phase=String(enemy.phase || 1);
-    $('arenaCaption').textContent=`敵群生命 ${Math.ceil(enemy.hp)} / ${enemy.maxHp}${enemy.shield?' · 護盾 '+enemy.shield:''} · 咒語鎖定最近的敵人`;
+    $('arenaCaption').textContent=enemy.tutorial?(run.arena?.casts>0?'✦ 很好！紅色預警出現時走開，靠近敵人再詠唱。':'✦ 新手引導：WASD 移動 → Enter 詠唱輸入單字 → Enter 施法（詠唱中可用方向鍵走位）'):`敵群生命 ${Math.ceil(enemy.hp)} / ${enemy.maxHp}${enemy.shield?' · 護盾 '+enemy.shield:''} · 咒語鎖定最近的敵人`;
     updateArenaHUD();
   }
   function renderVitals() {
@@ -1149,10 +1149,11 @@
     if(event.key==='Escape'){event.preventDefault();if(chanting){setChant(false);$('arena').focus({preventScroll:true});}else if(inConversation() && !paused)closeConversation();else togglePause();return;}
     if(!navigable() || paused || persistenceBroken || inConversation())return;
     const editing=event.target instanceof HTMLElement && event.target.closest('input,textarea,select,button,a');
+    if(chanting && /^Arrow/.test(event.code)){event.preventDefault();heldKeys.add(event.code);return;}
     if(chanting || editing)return;
     if(/^Digit[1-4]$/.test(event.code)){event.preventDefault();selectSchool(window.DungeonCombatArts?.STYLES[Number(event.code.slice(-1))-1]?.id);return;}
     if(directionKeys[event.code]){event.preventDefault();heldKeys.add(event.code);if(!keyTimes.has(event.code))keyTimes.set(event.code,performance.now());}
-    else if(event.code==='Space'){event.preventDefault();if(!event.repeat){dashQueued=true;}}
+    else if(event.code==='Space'){event.preventDefault();if(!event.repeat){if(Engine.canDash(run))dashQueued=true;else notify('衝刺尚未解鎖：取得迅風羽或雷步印後，按 Space 衝刺。');}}
     else if(event.key==='Enter' || (event.code==='KeyE' && run.status!=='combat')){event.preventDefault();if(!event.repeat){if(run.status==='combat')setChant(true);else interact();}}
   });
   document.addEventListener('keyup',event=>{

@@ -626,7 +626,7 @@
       const layers=obstacles.map(o=>({kind:'obstacle',object:o,y:val(o.y)+val(o.h,38)}));
       living.forEach(e=>layers.push({kind:'enemy',object:e,y:val(e.y)}));
       (a.companions||[]).forEach(e=>layers.push({kind:'companion',object:e,y:val(e.y)}));
-      if(val(run?.player?.hp,1)>0)layers.push({kind:'player',object:player,y:val(player.y)});
+      if(val(run?.player?.hp,1)>0)layers.push({kind:'player',object:player,y:val(player.y)+10000}); // player never hidden behind foes/companions
       layers.sort((a,b)=>a.y-b.y);
       layers.forEach(layer=>{
         if(layer.kind!=='obstacle'&&window.DungeonHighDefinition?.underActor)window.DungeonHighDefinition.underActor(c,layer.object,layer.kind==='player'?'player':layer.object.kind==='boss'?'boss':layer.kind==='companion'?'ally':'enemy',layer.object.phase);
@@ -668,7 +668,7 @@
       this.dashTrail(c,player,run,scene,p,t,dt);
       const layers=obstacles.map(o=>({kind:'obstacle',object:o,y:val(o.y)+val(o.h,38)}));
       (a.companions||[]).forEach(o=>layers.push({kind:'companion',object:o,y:val(o.y)}));
-      objects.forEach(o=>layers.push({kind:'interactable',object:o,y:val(o.y)}));layers.push({kind:'player',object:player,y:val(player.y)});
+      objects.forEach(o=>layers.push({kind:'interactable',object:o,y:val(o.y)}));layers.push({kind:'player',object:player,y:val(player.y)+10000});
       layers.sort((a,b)=>a.y-b.y).forEach(layer=>{
         if(layer.kind!=='obstacle'&&window.DungeonHighDefinition?.underActor)window.DungeonHighDefinition.underActor(c,layer.object,layer.kind==='player'?'player':layer.kind==='companion'?'ally':'enemy');
         if(layer.kind==='obstacle')this.obstacle(c,layer.object,p,region);
@@ -1068,7 +1068,7 @@
         box(c,x+7,base-shaft-10,Math.max(4,w*.15),shaft-4,p.edge);box(c,x+w-11,base-shaft-10,5,shaft-4,p.wall);
         box(c,cx-cap/2,base-shaft-18,cap,10,p.trim);box(c,cx-cap/2+2,base-shaft-18,cap-4,3,p.accent);
         box(c,x+4,base-shaft*.55,w-8,2,p.wall);
-        if(region===0){box(c,x+1,base-shaft-20,w-2,3,p.leaf);box(c,x+w-11,base-shaft-17,6,13,p.leaf);}
+        if(region===0){box(c,x+1,base-shaft-20,w-2,3,p.leaf);box(c,x+w-11,base-shaft-17,6,13,p.leaf);box(c,x+5,base-shaft*.72,7,16,p.leaf);box(c,x+w-14,base-16,8,5,p.leaf);gem(c,x+9,base-shaft-23,3,'#cfe8a8');gem(c,cx+6,base-13,2,'#cfe8a8');}
         if(region===2){gem(c,cx,base-shaft-21,8,p.glow);}
         if(region===3){box(c,cx-2,base-shaft-13,4,shaft-2,'#a3b6bc');gem(c,cx,base-shaft-24,9,'#e7b1c9');gem(c,cx-1,base-shaft-26,4,'#ffe4db');}
       }
@@ -1156,6 +1156,7 @@
       if(e.active===false)return;
       const boss=e.kind==='boss'||e.boss,width=boss?67:34,x=val(e.x)-width/2,y=val(e.y)-(boss?135:70),ratio=clamp(val(e.hp)/Math.max(1,val(e.maxHp,1)),0,1);
       box(c,x-2,y-2,width+4,8,'#0f1725');box(c,x,y,width,4,'#493341');box(c,x,y,Math.max(0,width*ratio),4,boss?'#eeaa92':'#b992ad');box(c,x,y,Math.max(0,width*ratio),1,boss?'#ffdebb':'#e4bdd1');
+      if(boss&&e.name){c.save();c.textAlign='center';c.font='bold 12px sans-serif';const label=String(e.name),tw=Math.max(64,label.length*13+16),lx=clamp(val(e.x),tw/2+6,W-tw/2-6);c.fillStyle='#1c1026e6';c.fillRect(lx-tw/2,y-22,tw,16);c.strokeStyle='#eeaa92';c.lineWidth=1;c.strokeRect(lx-tw/2,y-22,tw,16);c.fillStyle='#ffe3cf';c.fillText(label,lx,y-10);c.restore();}
     }
     combatIntent(c,e,a,p,still){
       const action=e.action,boss=e.kind==='boss'||e.boss;
@@ -1213,6 +1214,7 @@
         }else{c.arc(x,y,r,0,TAU);if(kind==='ring'&&inner>0){c.moveTo(x+inner,y);c.arc(x,y,inner,0,TAU,true);}}
       };
       shape();c.fill('evenodd');c.globalAlpha=warning?.72:.92;c.setLineDash(warning?[5,5]:[]);shape();c.stroke();c.setLineDash([]);
+      if(warning&&(kind==='circle'||kind==='rect')){c.save();c.globalAlpha=.5;c.lineWidth=3;shape();c.clip();for(let sx=-r*2;sx<r*2;sx+=18){c.beginPath();c.moveTo(x+sx,y+r);c.lineTo(x+sx+r,y-r);c.stroke();}c.restore();}
       if(warning){
         c.globalAlpha=.85;const cx=kind==='rect'?x+val(h.w,50)/2:kind==='line'?(x+val(h.x2,x))/2:x,cy=kind==='rect'?y+val(h.h,50)/2:kind==='line'?(y+val(h.y2,y))/2:y;
         if(kind!=='ring'){box(c,cx-1,cy-6,2,7,color);box(c,cx-1,cy+4,2,2,color);}

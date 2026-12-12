@@ -6,7 +6,7 @@
   if (root) root.DungeonExplore = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (Engine) {
   'use strict';
-  var VERSION = 1, WIDTH = 960, HEIGHT = 540, RANGE = 85;
+  var VERSION = 1, WIDTH = 960, HEIGHT = 540, RANGE = 118;
   var CompanionAI = typeof module === 'object' && module.exports ? require('./dungeon-companion-ai.js') : (typeof window !== 'undefined' ? window.DungeonCompanionAI : null);
   var STATES = ['route', 'shop', 'npc', 'camp', 'reward', 'event'];
   function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }

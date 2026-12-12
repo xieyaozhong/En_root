@@ -65,3 +65,13 @@ html:not(.wr-dev) #pixelLabButton{display:none!important}
   .touch-layout #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar .school-choice .school-symbol{width:24px;height:24px;font-size:.82rem}
   .touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner{top:calc(var(--hud-top) + 50px)}
 }
+
+/* Modeling/gameplay pass: arena + chant panel always co-visible.
+   The arena shrinks to fit viewport height so the spell panel below it
+   never falls under the fold on desktop or landscape phones. */
+body.in-run .arena{width:min(100%,calc((100dvh - 372px)*16/9));margin-inline:auto}
+body.in-run .action-panel.combat-panel{position:sticky;bottom:0;z-index:7}
+#spellInput{scroll-margin-bottom:24px}
+@media(orientation:landscape) and (max-height:500px){
+  body.in-run .arena{width:min(100%,calc((100dvh - 150px)*16/9))}
+}

@@ -527,7 +527,9 @@
       name = '魔力護殼'; kind = 'guard'; shield = 10 + s.region * 3; damage = Math.max(3, damage - 4);
       description = '獲得護盾並造成小量傷害。';
     }
+    if (e.tutorial) { damage = Math.min(damage, 5); shield = 0; if (kind === 'guard') kind = 'attack'; }
     duration *= e.isNpcBoss ? 0.60 : e.kind === 'boss' ? 0.76 : 0.82;
+    if (e.tutorial) duration *= 1.6;
     if (e.isNpcBoss) damage = Math.round(damage * 1.2);
     if (has(s, 'clock')) duration += 2;
     if (s.spell && s.spell.word.length > 9) duration = Math.max(duration, 3 + s.spell.word.length * 0.6);
@@ -537,10 +539,12 @@
     var boss = kind === 'boss', template = boss ? BOSS[getBossId(s, s.region)] : pick(s, ENEMIES[s.region]);
     var plan = !boss && !(s.bondQuest && s.bondQuest.active) ? getFloorPlan(s) : null;
     var omen = plan && Object.prototype.hasOwnProperty.call(OMENS, plan.omen) ? plan.omen : 'none';
+    var tutorial = !boss && kind === 'battle' && s.encounter === 0 && !(s.bondQuest && s.bondQuest.active);
     var hp = boss ? template.hp : 78 + s.region * 42 + (kind === 'elite' ? 48 : 0) + Math.floor(random(s) * 13);
+    if (tutorial) hp = Math.round(hp * 0.6);
     if (omen === 'fortune') hp = Math.round(hp * OMENS.fortune.health);
     s.status = 'combat'; s.player.combo = 0; s.player.shield = startingShield(s) + (omen === 'ward' ? OMENS.ward.shield : 0);
-    s.enemy = Object.assign({}, template, { kind: kind, hp: hp, maxHp: hp, shield: 0, phase: 1, turn: 0, omen: omen });
+    s.enemy = Object.assign({}, template, { kind: kind, hp: hp, maxHp: hp, shield: 0, phase: 1, turn: 0, omen: tutorial ? 'none' : omen, tutorial: tutorial });
     s.spell.elapsed = 0; makeIntent(s);
     event(s, 'encounter', template.name + ' 出現了！' + (boss ? template.description : '輸入畫面中的英文並按 Enter 施法。'));
   }
@@ -597,7 +601,7 @@
   function winEncounter(s) {
     if (s.status !== 'combat' || !s.enemy) return;
     var e = s.enemy;
-    s.stats.enemiesDefeated += 1;
+    if (!(s.arena && s.arena.killsSynced > 0)) s.stats.enemiesDefeated += 1;
     if (e.kind === 'boss' && !e.isNpcBoss && !e.isStoryBoss) s.stats.bossesDefeated += 1;
     if (e.isNpcBoss) s.stats.npcBossesDefeated = (s.stats.npcBossesDefeated || 0) + 1;
     var omenGold = (e.kind === 'battle' || e.kind === 'elite') && !e.isStoryBoss && !(s.bondQuest && s.bondQuest.active) && Object.prototype.hasOwnProperty.call(OMENS, e.omen) ? OMENS[e.omen].gold || 0 : 0;

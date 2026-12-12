@@ -6,7 +6,7 @@
   if (root) root.DungeonArena = api;
 })(typeof window !== 'undefined' ? window : globalThis, function (Engine) {
   'use strict';
-  var WIDTH = 960, HEIGHT = 540, RANGE = 440;
+  var WIDTH = 960, HEIGHT = 540, RANGE = 520;
   var CompanionAI = typeof module === 'object' && module.exports ? require('./dungeon-companion-ai.js') : (typeof window !== 'undefined' ? window.DungeonCompanionAI : null);
   var CombatArts = typeof module === 'object' && module.exports ? require('./dungeon-combat-arts.js') : (typeof window !== 'undefined' ? window.DungeonCombatArts : null);
   var BossDisruption = typeof module === 'object' && module.exports ? require('./dungeon-boss-disruption.js') : (typeof window !== 'undefined' ? window.DungeonBossDisruption : null);
@@ -208,7 +208,7 @@
       slowTime: 0, focusActive: false, targetId: null, castRange: RANGE, wavesReleased: 1,
       dashHeld: false, previousPhase: run.enemy.phase, lastPattern: null, patternCount: 0,
       introRemaining: boss ? 2.2 : 0, introDuration: 2.2, hitSerial: 0, castHitSerial: 0, companions: [], echoQueue: [], bossShots: [], sporeTrail: [],
-      sporeTrailClock: 0, enemyMoveScale: plan && room.omen === 'haste' ? 1.15 : 1, ritual: null, counterHits: 0, interrupts: 0
+      sporeTrailClock: 0, enemyMoveScale: run.enemy.tutorial ? 0.78 : plan && room.omen === 'haste' ? 1.15 : 1, kills: 0, killsSynced: 0, ritual: null, counterHits: 0, interrupts: 0
     };
     if (room.id === 'pillars') a.obstacles = [rect('p1', 330, 130, 62, 66), rect('p2', 590, 130, 62, 66), rect('p3', 330, 355, 62, 66), rect('p4', 590, 355, 62, 66)];
     if (room.id === 'bridges') a.obstacles = [rect('wall1', 300, 170, 355, 40, 'wall'), rect('wall2', 300, 355, 355, 40, 'wall')];
@@ -222,7 +222,7 @@
     if (room.id === 'bloom') a.room.blossoms = [{ x: 260, y: 170, r: 28, ready: false }, { x: 700, y: 170, r: 28, ready: false }, { x: 480, y: 405, r: 28, ready: false }];
     if (room.id === 'comet') a.room.comets = [];
     if (plan) arrangeRoom(a, room.layout);
-    var count = boss ? 1 : room.id === 'waves' ? 5 : run.enemy.kind === 'elite' ? 5 : 3 + run.region % 2;
+    var count = boss ? 1 : run.enemy.tutorial ? 2 : room.id === 'waves' ? 5 : run.enemy.kind === 'elite' ? 5 : 3 + run.region % 2;
     var original = run.enemy.maxHp, remaining = run.enemy.hp, maxUsed = 0, hpUsed = 0;
     var spots = formation.spots;
     for (var i = 0; i < count; i++) {
@@ -236,7 +236,7 @@
         variant: kind, tint: kind === 'hexer' ? '#c7a3f3' : kind === 'warden' ? '#8edbca' : kind === 'skirmisher' ? '#ffd391' : null,
         name: boss ? run.enemy.name : ACTOR_NAMES[kind], x: 0, y: 0, r: boss ? 30 : kind === 'charger' || kind === 'warden' ? 20 : 16,
         hp: hp, maxHp: maxHp, alive: hp > 0, active: spawnAt === 0, spawnAt: spawnAt, phase: run.enemy.phase,
-        cooldown: 1.8 + i * 0.3, telegraph: 0, chargeX: 0, chargeY: 0, chargeTime: 0, volley: null, hurt: 0,
+        cooldown: 1.8 + i * 0.3 + (run.enemy.tutorial ? 1.6 : 0), telegraph: 0, chargeX: 0, chargeY: 0, chargeTime: 0, volley: null, hurt: 0,
         facingX: -1, facingY: 0, action: null, counterWindow: 0, perfectWindow: 0, counterReady: false };
       var spawn = plan ? layoutPoint(spots[i][0], spots[i][1], room.layout) : { x: spots[i][0], y: spots[i][1] };
       if (plan) placeFormationActor(a, enemy, spawn.x, spawn.y); else place(a, enemy, spawn.x, spawn.y);
@@ -328,6 +328,7 @@
   function hurtActor(a, actor, amount) {
     var actual = Math.min(actor.hp, amount); actor.hp -= actual; actor.hurt = 0.18;
     if (actual > 0) { a.castHitSerial = (a.castHitSerial || 0) + 1; a.lastCastHit = { x: actor.x, y: actor.y, boss: actor.kind === 'boss' }; }
+    if (actor.hp <= 0 && actor.alive !== false) { a.kills = (a.kills || 0) + 1; }
     if (actor.hp <= 0) { actor.hp = 0; actor.alive = false; actor.telegraph = 0; actor.volley = null;
       effect(a, 'death', actor.x, actor.y, { r: actor.r + 18, life: actor.kind === 'boss' ? 2.6 : 0.95, color: actor.kind === 'boss' ? a.room.color || '#ffbe83' : '#a9e5d0', boss: actor.kind === 'boss',
         actor: { id: actor.id, npcId: actor.npcId, bossId: actor.npcId || actor.id, sprite: actor.sprite, kind: actor.kind, name: actor.name, x: actor.x, y: actor.y, r: actor.r, phase: actor.phase,
@@ -350,15 +351,19 @@
       from = e;
     });
   }
+  function syncKills(run, a) {
+    var delta = (a.kills || 0) - (a.killsSynced || 0);
+    if (delta > 0 && run.stats) { run.stats.enemiesDefeated += delta; a.killsSynced = a.kills; }
+  }
   function directDamage(run, a, actor, amount) {
     if (run.status !== 'combat' || !actor.alive) return 0;
     var actual = Engine.damageEnemy(run, Math.min(actor.hp, amount), 1);
-    hurtActor(a, actor, actual); return actual;
+    hurtActor(a, actor, actual); syncKills(run, a); return actual;
   }
   function hitFeedback(a, result) {
     if (!result || !(result.damage > 0 || result.blocked > 0)) return;
     var p = a.player;
-    p.staggerTime = Math.max(p.staggerTime || 0, 0.28);
+    p.staggerTime = Math.max(p.staggerTime || 0, 0.2);
     p.invulnerable = Math.max(p.invulnerable || 0, 0.8);
     p.dashTime = 0; p.dashBuffer = 0; p.moving = false;
     delete p.queuedDashX; delete p.queuedDashY;
@@ -1256,7 +1261,7 @@
     var ix = Number(input.x) || 0, iy = Number(input.y) || 0, magnitude = Math.hypot(ix, iy);
     if (!Number.isFinite(magnitude)) { ix = 0; iy = 0; magnitude = 0; }
     if (magnitude > 1) { ix /= magnitude; iy /= magnitude; }
-    var canMove = (!focusRequested || mobileFocus) && !staggered;
+    var canMove = !staggered; // chanting keeps 75% move speed (arrows/touch), like touch
     a.focusActive = canSlowChant(run) && focusRequested && p.focusEnergy > 0 && !staggered && !introActive;
     if (canSlowChant(run) && focusRequested && !staggered && !introActive) p.focusEnergy = Math.max(0, p.focusEnergy - dt * 12);
     else p.focusEnergy = Math.min(100, p.focusEnergy + dt * 25);
@@ -1292,7 +1297,7 @@
       if (p.dashTime === 0) dashBurst(run, a);
     }
     if (walkDt > 0 && canMove) {
-      var speed = 180 * (has(run, 'gale') ? 1.22 : 1) * (mobileFocus ? 0.75 : 1) * (p.snaredTime>0?.58:1);
+      var speed = 180 * (has(run, 'gale') ? 1.22 : 1) * (focusRequested ? 0.75 : 1) * (p.snaredTime>0?.58:1);
       move(a, p, ix * speed * walkDt, iy * speed * walkDt);
     }
     if (a.disruptionGust && a.disruptionGust.remaining>0) {
@@ -1304,7 +1309,7 @@
     p.moving = !staggered && (dashDt > 0 || canMove && magnitude > 0);
     if (run.status !== 'combat') return a;
     if (introActive) {
-      a.effects.forEach(function (e) { e.life -= dt; }); a.effects = a.effects.filter(function (e) { return e.life > 0; });
+      for (var ei = a.effects.length - 1; ei >= 0; ei--) { a.effects[ei].life -= dt; if (a.effects[ei].life <= 0) a.effects.splice(ei, 1); }
       updateTarget(a); return a;
     }
     a.slowTime = Math.max(0, a.slowTime - dt);
@@ -1379,7 +1384,7 @@
     var facing = unit(target.x - a.player.x, target.y - a.player.y); a.player.facingX = facing.x; a.player.facingY = facing.y;
     effect(a, 'cast', a.player.x, a.player.y, { x2: target.x, y2: target.y, targetId: target.id,
       spellType: type, spellWord: word, color: type === 'heal' ? '#88e7bf' : type === 'shield' ? '#89d6ff' : type === 'signature' ? '#f8d294' : '#c2a3ff', life: 0.45 });
-    distribute(a, result.damage || 0, target);
+    distribute(a, result.damage || 0, target); syncKills(run, a);
     if (CombatArts) CombatArts.afterCast(run, a, target, result, { damage:directDamage, effect:effect, heal:Engine.healPlayer });
     if (counter && result.damage > 0 && type !== 'heal' && type !== 'shield' && run.status === 'combat' && target.alive) {
       var extra = directDamage(run, a, target, Math.round(result.damage * (perfect ? 1 : 0.55)));
@@ -1414,7 +1419,7 @@
     if (a && id === 'bomb' && !target) return { ok: false, message: '下一波敵人尚未出現，先保留炸彈。' };
     var result = Engine.useItem(run, id, { damageLimit: a ? available.reduce(function (sum, e) { return sum + e.hp; }, 0) : Infinity });
     if (result.ok && a) {
-      if (result.damage) { distribute(a, result.damage, target); effect(a, 'bomb', target ? target.x : a.player.x, target ? target.y : a.player.y, { r: 95, life: 0.65, color: '#ffca86' }); }
+      if (result.damage) { distribute(a, result.damage, target); syncKills(run, a); effect(a, 'bomb', target ? target.x : a.player.x, target ? target.y : a.player.y, { r: 95, life: 0.65, color: '#ffca86' }); }
       if (id === 'hourglass') { a.slowTime = Math.max(a.slowTime, 6); a.enemies.forEach(function (e) { e.cooldown += 2; }); }
       if (id === 'spellbreaker' && BossEvolution) BossEvolution.interrupt(run,a,{effect:effect});
       if (id === 'potion' || id === 'barrier') effect(a, id === 'potion' ? 'heal' : 'shield', a.player.x, a.player.y, { r: 32, color: id === 'potion' ? '#89e4ac' : '#9edcff' });
