@@ -21,14 +21,22 @@ html:not(.wr-dev) #pixelLabButton{display:none!important}
   .touch-layout:not(.in-run) #expandButton[disabled]{width:44px;min-width:44px;padding:0;justify-content:center}
 }
 
-/* Mobile start shortcut, shown under the stage before a run (see dungeon-ux.js). */
+/* Seamless arena stage frame & responsive start shortcut (desktop + mobile). */
+.stage-frame{background:#0b171c}
 .ux-quickstart{display:none}
+body:not(.in-run) .ux-quickstart:not([hidden]){
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;background:#16222c;
+  border:1px solid #485b59;border-top:0;border-radius:0 0 10px 10px;
+}
+.ux-quickstart>button{flex:1 1 0;min-height:44px;margin:0;white-space:nowrap}
+.ux-quickstart>button.primary{flex-grow:1.45}
+.ux-quickstart-note{display:none}
+body:not(.in-run) .ux-quickstart-note:not(:empty){display:block;margin:6px 4px 10px;font-size:.73rem;line-height:1.45;color:#a7bac7}
 @media(max-width:780px){
-  body:not(.in-run) .ux-quickstart:not([hidden]){display:flex;gap:8px;margin:10px 0 2px}
-  .ux-quickstart>button{flex:1 1 0;min-height:48px;margin:0;white-space:nowrap}
-  .ux-quickstart>button.primary{flex-grow:1.35}
-  .ux-quickstart-note{display:none}
-  body:not(.in-run) .ux-quickstart-note:not(:empty){display:block;margin:6px 2px 0;font-size:.72rem;line-height:1.5;color:#9fb1bd}
+  body:not(.in-run) .ux-quickstart:not([hidden]){padding:0;background:none;border:0;gap:8px;margin:10px 0 2px}
+  .ux-quickstart>button{min-height:48px}
+  .inventory-trigger{width:44px;height:44px;padding:0;justify-content:center;gap:0}
 }
 
 /* Portrait full-screen run: the floating toolbar already has pause, backpack and
@@ -66,12 +74,72 @@ html:not(.wr-dev) #pixelLabButton{display:none!important}
   .touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner{top:calc(var(--hud-top) + 50px)}
 }
 
-/* Modeling/gameplay pass: arena + chant panel always co-visible.
-   The arena shrinks to fit viewport height so the spell panel below it
-   never falls under the fold on desktop or landscape phones. */
-body.in-run .arena{width:min(100%,calc((100dvh - 372px)*16/9));margin-inline:auto}
-body.in-run .action-panel.combat-panel{position:sticky;bottom:0;z-index:7}
-#spellInput{scroll-margin-bottom:24px}
-@media(orientation:landscape) and (max-height:500px){
-  body.in-run .arena{width:min(100%,calc((100dvh - 150px)*16/9))}
+/* Modeling/gameplay pass (2026-12-17): keep arena, vitals, chant panel,
+   movement bar, and stance selector all visible above the fold on desktop
+   without sticky occlusion or crushed portrait widths on touch devices. */
+@media(min-width:781px){
+  body:not(.in-run):not(.touch-layout) .topbar{height:52px}
+  body:not(.in-run):not(.touch-layout) .page-heading{padding:8px 0 6px}
+  body:not(.in-run):not(.touch-layout) .stage-top{padding:7px 14px}
+  body:not(.in-run):not(.touch-layout) .vitals{padding:7px 14px}
+  body:not(.in-run):not(.touch-layout) .arena{width:min(100%,calc((100dvh - 380px)*16/9));max-height:none;margin-inline:auto}
+
+  body.in-run:not(.touch-layout) .topbar{height:42px}
+  body.in-run:not(.touch-layout) .page-heading{padding:2px 0 2px}
+  body.in-run:not(.touch-layout) .page-heading .eyebrow{display:none}
+  body.in-run:not(.touch-layout) .page-heading h1{font-size:1.15rem;margin:0}
+  body.in-run:not(.touch-layout) .heading-meta .quiet-button,
+  body.in-run:not(.touch-layout) .heading-meta .feel-chart-button{min-height:30px;padding:3px 8px}
+  body.in-run:not(.touch-layout) .track-caption{margin:0 0 2px;font-size:.62rem;line-height:1.15}
+  body.in-run:not(.touch-layout) .stage-top{padding:4px 12px}
+  body.in-run:not(.touch-layout) .stage-top .chapter{font-size:.56rem}
+  body.in-run:not(.touch-layout) .stage-top h2{font-size:.9rem;margin:1px 0 0}
+  body.in-run:not(.touch-layout) .vitals{padding:4px 14px;gap:14px}
+  body.in-run:not(.touch-layout) .vitals .quick-potion{min-height:34px;padding:3px 8px}
+  body.in-run:not(.touch-layout) .arena{width:min(100%,calc(clamp(320px,100dvh - 392px,480px)*16/9));height:auto;max-height:none;margin-inline:auto}
+  body.in-run:not(.touch-layout) .arena canvas{display:block;width:100%;height:auto}
+
+  body.in-run:not(.touch-layout) .game-column{display:flex;flex-direction:column}
+  body.in-run:not(.touch-layout) .game-column>.stage-frame{order:1}
+  body.in-run:not(.touch-layout) .game-column>.action-panel{order:2;position:static;border-radius:0}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel{padding:6px 14px;gap:3px 14px}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-word{font-size:clamp(1.05rem,1.6vw,1.35rem);line-height:1.2}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-meaning{margin-top:1px}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-form input{padding:6px 10px}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-form button{padding:6px 12px}
+  body.in-run:not(.touch-layout) .game-column>.movement-bar{order:3;padding:3px 12px;gap:12px}
+  body.in-run:not(.touch-layout) .game-column>.movement-bar .chant-button{min-height:30px;padding:3px 12px}
+  body.in-run:not(.touch-layout) .game-column>.school-bar{order:4;padding:3px 10px;border-radius:0 0 10px 10px}
+  body.in-run:not(.touch-layout) .game-column>.school-bar .school-choice{min-height:28px;padding:2px 8px}
+  body.in-run:not(.touch-layout) .game-column>.party-strip{order:5}
+  body.in-run:not(.touch-layout) .game-column>.story-strip{order:6}
+  body.in-run:not(.touch-layout) .game-column>.under-stage{order:7;margin-top:6px}
+  body.in-run:not(.touch-layout) .game-column>.feedback{order:8}
+  body.in-run:not(.touch-layout) .game-column>.touch-controls{order:9}
 }
+
+/* Portrait touch devices keep full-width arena even after exiting fullscreen. */
+body.in-run.touch-layout .arena{width:100%;margin-inline:0}
+@media(orientation:landscape) and (max-height:500px){
+  body.in-run .arena{width:min(100%,calc((100dvh - 150px)*16/9));margin-inline:auto}
+}
+
+/* Move chant QTE to upper arena so the hero's feet and red floor telegraphs
+   stay unobstructed while typing; shift down when a boss banner is active. */
+.chant-qte{
+  top:12px;bottom:auto;
+  width:min(560px,84%);padding:9px 14px;
+  background:rgba(13,19,31,.86);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.arena:has(#bossBanner:not([hidden])) .chant-qte{top:70px}
+.arena-caption{
+  bottom:12px;left:50%;right:auto;transform:translateX(-50%);
+  max-width:calc(100% - 28px);
+  padding:3px 14px;border-radius:999px;
+  background:rgba(9,17,24,.82);
+  border:1px solid rgba(118,172,156,.36);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.arena-caption:empty{display:none}
+#spellInput{scroll-margin-bottom:24px}

@@ -124,6 +124,7 @@ function render(ctx,pose,id){
 }
 function status(){return{enabled,loaded:!!active,origin,notice,characters:active?[...active.keys()]:[]};}
 function paint(){
+  if(typeof document==='undefined')return;
   const statusEl=document.getElementById('pixellabStatus');
   if(statusEl)statusEl.textContent=notice;
   const btn=document.getElementById('pixelLabButton');
@@ -210,7 +211,14 @@ function setup(){
     inp=document.getElementById('pixellabFiles'),
     close=document.getElementById('pixellabClose'),
     toggleEl=document.getElementById('pixellabToggle');
-  btn?.addEventListener('click',()=>panel?.showModal());
+  let probed=false;
+  const probePack=()=>{
+    if(probed)return;
+    probed=true;
+    fetch('assets/dungeon/pixellab/pack.json',{method:'HEAD',cache:'no-cache'})
+      .then(r=>r.ok?loadPack():null).catch(()=>{});
+  };
+  btn?.addEventListener('click',()=>{panel?.showModal();probePack();});
   close?.addEventListener('click',()=>panel?.close());
   toggleEl?.addEventListener('click',toggle);
   inp?.addEventListener('change',async()=>{
@@ -219,10 +227,11 @@ function setup(){
     inp.value='';
   });
   paint();
-  // Repository manifest is optional. When it is absent, there are no paid API
-  // calls; the old Forge/HD model is still fully available.
-  fetch('assets/dungeon/pixellab/pack.json',{method:'HEAD',cache:'no-cache'})
-    .then(r=>r.ok?loadPack():null).catch(()=>{});
+  // Only auto-probe the optional repository manifest in dev mode or when
+  // ?pixellab is explicitly requested, avoiding a 404 console error for players.
+  if(document.documentElement.classList.contains('wr-dev')||/[?&]pixellab(=1|&|$)/.test(location.search)){
+    probePack();
+  }
 }
 if(typeof window!=='undefined'){
   window.DungeonPixelLab=Object.freeze({render,loadPack,loadFiles,toggle,status,validate});

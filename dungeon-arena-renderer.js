@@ -62,24 +62,61 @@
       const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
       const c=canvas.getContext('2d'),rnd=random(92813+region*1009);c.imageSmoothingEnabled=false;
       box(c,0,0,W,H,p.void);box(c,22,39,W-44,H-63,p.floor);
-      // Weathered paving, with quiet central values for readable projectiles.
+      // Weathered paving with subtle per-tile tonal variation, recessed mortar,
+      // and quiet central values so projectiles and red telegraphs stay sharp.
       for(let row=0;row<11;row++)for(let col=-1;col<17;col++){
-        const x=col*64+(row%2)*32,y=40+row*46;
-        box(c,x+1,y+1,62,44,p.floor);box(c,x+1,y+1,62,2,p.stone);box(c,x+1,y+43,62,2,p.line);box(c,x+1,y+1,2,44,p.line);
-        if(rnd()>.3)box(c,x+8+rnd()*12,y+7,12+rnd()*19,2,p.stone);
-        if(rnd()>.82){box(c,x+30,y+16,2,8,p.line);box(c,x+32,y+22,11,2,p.line);box(c,x+41,y+24,2,6,p.line);}
+        const x=col*64+(row%2)*32,y=40+row*46,tone=rnd();
+        box(c,x+1,y+1,62,44,tone<.16?p.line:tone>.84?p.wall:p.floor);
+        if(tone>.56&&tone<=.84){c.save();c.globalAlpha=.18;box(c,x+2,y+2,60,42,p.stone);c.restore();}
+        box(c,x+1,y+1,62,2,p.stone);box(c,x+1,y+43,62,2,p.line);box(c,x+1,y+1,2,44,p.line);
+        if(rnd()>.32)box(c,x+8+rnd()*14,y+6,10+rnd()*20,2,p.stone);
+        if(rnd()>.76){
+          box(c,x+22+rnd()*14,y+14,2,8,p.line);box(c,x+24+rnd()*12,y+20,10+rnd()*8,2,p.line);
+          if(rnd()>.5)box(c,x+34+rnd()*8,y+22,2,6,p.line);
+        }
+        // Subtle damp moss creeping in mortar corners on outer forest tiles.
+        if(region===0&&rnd()>.78&&(x<190||x>720||y<135||y>400)){
+          c.save();c.globalAlpha=.55;box(c,x+2,y+38,8+rnd()*8,4,p.leaf);box(c,x+4,y+36,4,3,p.trim);c.restore();
+        }
       }
-      // Inlaid octagon and twelve compass runes form a broad combat stage.
-      c.save();c.globalAlpha=.35;c.strokeStyle=p.trim;c.lineWidth=2;
-      [156,166].forEach(r=>{c.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*TAU/8,x=480+Math.cos(a)*r*1.35,y=289+Math.sin(a)*r*.9;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.stroke();});
-      c.globalAlpha=.22;c.beginPath();c.ellipse(480,289,111,78,0,0,TAU);c.stroke();
-      for(let i=0;i<12;i++){const a=i*TAU/12;gem(c,480+Math.cos(a)*187,289+Math.sin(a)*124,5,p.accent);}
-      box(c,476,282,8,14,p.trim);box(c,470,287,20,4,p.trim);c.restore();
-      // Narrow dark perimeter walls have elevation, never conceal the playfield.
-      box(c,8,0,944,45,p.wall);for(let x=0;x<W;x+=48){box(c,x+1,7,46,28,p.stone);box(c,x+3,8,41,3,p.edge);box(c,x+2,34,44,6,p.void);}
-      box(c,8,40,944,6,p.edge);box(c,8,46,944,6,p.void);
-      box(c,8,41,17,466,p.wall);box(c,13,44,5,461,p.edge);box(c,936,41,17,466,p.wall);box(c,937,43,4,461,p.edge);
-      box(c,8,513,944,27,p.void);box(c,8,511,944,4,p.edge);for(let x=8;x<952;x+=48){box(c,x+1,518,46,22,p.wall);box(c,x+3,519,40,3,p.stone);}
+      // Inlaid octagon, compass ticks and twelve runes with a soft radial bloom.
+      if(c.createRadialGradient){
+        const cg=c.createRadialGradient(480,289,12,480,289,220);
+        cg.addColorStop(0,p.glow);cg.addColorStop(.55,p.stone);cg.addColorStop(1,'rgba(0,0,0,0)');
+        c.save();c.globalAlpha=.11;c.fillStyle=cg;c.fillRect(240,120,480,340);c.restore();
+      }
+      c.save();c.globalAlpha=.38;c.strokeStyle=p.trim;c.lineWidth=2;
+      [152,166].forEach(r=>{c.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*TAU/8,x=480+Math.cos(a)*r*1.35,y=289+Math.sin(a)*r*.9;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.stroke();});
+      c.globalAlpha=.24;c.beginPath();c.ellipse(480,289,111,78,0,0,TAU);c.stroke();
+      c.globalAlpha=.18;for(let i=0;i<24;i++){const a=i*TAU/24;stroke(c,480+Math.cos(a)*102,289+Math.sin(a)*71,480+Math.cos(a)*118,289+Math.sin(a)*82,p.accent,i%3?1:2);}
+      c.globalAlpha=.46;for(let i=0;i<12;i++){const a=i*TAU/12;gem(c,480+Math.cos(a)*187,289+Math.sin(a)*124,i%3?4:6,p.accent);}
+      gem(c,480,289,10,p.trim);gem(c,480,289,4,p.accent);c.restore();
+      // Narrow dark perimeter walls with 2-course staggered ashlar masonry & cornice.
+      box(c,8,0,944,45,p.wall);
+      for(let row=0;row<2;row++)for(let x=-24;x<W+24;x+=48){
+        const bx=x+(row%2)*24,by=5+row*16,bh=row===0?14:15;
+        box(c,bx+1,by,46,bh,rnd()>.25?p.stone:p.wall);
+        box(c,bx+2,by+1,42,2,p.edge);box(c,bx+1,by+bh-2,46,2,p.void);
+      }
+      box(c,8,0,944,5,p.trim);box(c,8,40,944,6,p.edge);box(c,8,46,944,6,p.void);
+      // Soft 2.5D ambient occlusion shadows cast onto the floor from perimeter walls.
+      if(c.createLinearGradient){
+        const ng=c.createLinearGradient(0,50,0,104);ng.addColorStop(0,'rgba(3,8,14,0.62)');ng.addColorStop(1,'rgba(3,8,14,0)');c.fillStyle=ng;c.fillRect(24,50,912,54);
+        const wg=c.createLinearGradient(25,0,72,0);wg.addColorStop(0,'rgba(3,8,14,0.48)');wg.addColorStop(1,'rgba(3,8,14,0)');c.fillStyle=wg;c.fillRect(25,46,47,466);
+        const eg=c.createLinearGradient(936,0,889,0);eg.addColorStop(0,'rgba(3,8,14,0.48)');eg.addColorStop(1,'rgba(3,8,14,0)');c.fillStyle=eg;c.fillRect(889,46,47,466);
+        const sg=c.createLinearGradient(0,512,0,468);sg.addColorStop(0,'rgba(3,8,14,0.52)');sg.addColorStop(1,'rgba(3,8,14,0)');c.fillStyle=sg;c.fillRect(24,468,912,44);
+      }
+      box(c,8,41,17,466,p.wall);box(c,13,44,5,461,p.edge);for(let y=64;y<495;y+=44)box(c,9,y,15,2,p.void);
+      box(c,936,41,17,466,p.wall);box(c,937,43,4,461,p.edge);for(let y=64;y<495;y+=44)box(c,937,y,15,2,p.void);
+      box(c,8,513,944,27,p.void);box(c,8,510,944,5,p.edge);box(c,8,510,944,2,p.trim);for(let x=8;x<952;x+=48){box(c,x+1,518,46,22,p.wall);box(c,x+3,519,40,3,p.stone);}
+      // Trailing vines along north wall in Mosslight Forest.
+      if(region===0){
+        for(const vx of [142,248,342,406,554,622,714,818]){
+          const vl=16+Math.floor(rnd()*24);
+          box(c,vx,38,3,vl,p.leaf);box(c,vx-3,38+vl*.4,3,5,p.trim);box(c,vx+3,38+vl*.65,3,5,p.leaf);
+          if(rnd()>.5)box(c,vx,38+vl,3,3,p.light);
+        }
+      }
       [48,912].forEach(x=>{this.staticPillar(c,x,66,p,28);this.staticPillar(c,x,493,p,22);});
       this.gate(c,480,38,p,region);
       // Each biome has a distinct silhouette and material language.
@@ -111,18 +148,35 @@
           const x=150+i*73,y=116+(i%3)*143;gem(c,x,y,4,'#eac2d0');box(c,x-1,y-1,2,2,'#fff1cf');
         }c.restore();
       }
-      // Lamps and grounded scattered props add scale.
-      [282,679].forEach(x=>{box(c,x-5,47,10,14,p.trim);box(c,x-8,44,16,5,p.accent);});
-      this.crystal(c,39,301,12,p);this.crystal(c,923,274,14,p);
+      // Ornate forged-iron wall sconces and glowing grounded crystal clusters.
+      [282,679].forEach(x=>{
+        box(c,x-6,46,12,16,p.void);box(c,x-4,47,8,13,p.trim);box(c,x-10,41,20,6,p.stone);box(c,x-11,40,22,3,p.accent);
+        box(c,x-2,60,4,5,p.edge);
+      });
+      this.crystal(c,39,301,13,p);this.crystal(c,923,274,15,p);
       this.architecture(c,p,region,rnd);
+      // Soft radial corner vignette frames the combat stage without dimming the center.
+      if(c.createRadialGradient){
+        const vg=c.createRadialGradient(480,275,230,480,275,540);
+        vg.addColorStop(0,'rgba(2,6,11,0)');vg.addColorStop(1,'rgba(2,6,11,0.46)');
+        c.fillStyle=vg;c.fillRect(0,0,W,H);
+      }
       return canvas;
     }
     architecture(c,p,region,rnd){
       // Pre-rendered material, skylight and foreground depth cost one bitmap per
       // frame. The luminous seams never resemble red enemy warning geometry.
       c.save();
-      c.globalAlpha=.1;
-      for(const x of [115,770])poly(c,[[x,53],[x+38,53],[x+108,489],[x+30,489]],p.light);
+      // Soft gradient skylight shafts lean across the chamber instead of flat hard bands.
+      for(const x of [115,770]){
+        if(c.createLinearGradient){
+          const lg=c.createLinearGradient(x,52,x+70,489);
+          lg.addColorStop(0,p.light);lg.addColorStop(.55,p.glow);lg.addColorStop(1,'rgba(0,0,0,0)');
+          c.globalAlpha=.09;poly(c,[[x,52],[x+44,52],[x+116,489],[x+26,489]],lg);
+        }else{
+          c.globalAlpha=.07;poly(c,[[x,53],[x+38,53],[x+108,489],[x+30,489]],p.light);
+        }
+      }
       c.globalAlpha=.22;
       for(const x of [30,930]){box(c,x,58,2,437,p.accent);for(let y=84;y<500;y+=28)box(c,x-2,y,6,3,p.trim);}
       // A quiet, worn runner leads through the chamber without changing bounds.
@@ -161,10 +215,26 @@
       box(c,x-w*.6,y-65,w*1.2,10,p.trim);box(c,x-w*.6+2,y-65,w*1.2-4,3,p.accent);box(c,x-w*.43,y-37,w*.85,2,p.wall);
     }
     gate(c,x,y,p,region){
-      box(c,x-48,y-39,96,44,p.void);box(c,x-41,y-34,82,39,p.wall);box(c,x-31,y-29,62,34,'#111729');
-      box(c,x-27,y-25,54,30,region===0?'#244f4b':region===1?'#343563':region===3?'#456b88':'#643b54');box(c,x-20,y-21,40,26,p.glow);
-      box(c,x-11,y-17,22,22,p.light);box(c,x-49,y-37,8,43,p.trim);box(c,x+41,y-37,8,43,p.trim);box(c,x-50,y-39,100,6,p.accent);
-      box(c,x-56,y+5,112,5,p.edge);box(c,x-63,y+10,126,5,p.stone);box(c,x-69,y+15,138,5,p.wall);
+      // Ornate arched glowing northern portal with radial keystones and floor light spill.
+      if(c.createRadialGradient){
+        const gg=c.createRadialGradient(x,y+12,8,x,y+38,118);
+        gg.addColorStop(0,p.glow);gg.addColorStop(.5,p.edge);gg.addColorStop(1,'rgba(0,0,0,0)');
+        c.save();c.globalAlpha=.24;c.fillStyle=gg;c.fillRect(x-120,y-40,240,165);c.restore();
+      }
+      box(c,x-54,y-40,108,46,p.void);box(c,x-46,y-36,92,42,p.wall);
+      oval(c,x,y-14,34,26,'#0e1524');box(c,x-34,y-14,68,20,'#0e1524');
+      const midCol=region===0?'#225750':region===1?'#383870':region===3?'#487394':'#6e3e5a';
+      oval(c,x,y-12,28,22,midCol);box(c,x-28,y-12,56,18,midCol);
+      oval(c,x,y-8,20,16,p.glow);box(c,x-20,y-8,40,14,p.glow);
+      oval(c,x,y-4,11,10,p.light);box(c,x-11,y-4,22,10,p.light);
+      box(c,x-54,y-38,11,45,p.stone);box(c,x-53,y-38,3,45,p.edge);box(c,x-44,y-38,2,45,p.void);
+      box(c,x+43,y-38,11,45,p.stone);box(c,x+44,y-38,3,45,p.edge);box(c,x+52,y-38,2,45,p.void);
+      box(c,x-56,y-41,112,7,p.trim);box(c,x-54,y-41,108,3,p.accent);
+      // Keystone & carved lintel rivets
+      poly(c,[[x-9,y-42],[x+9,y-42],[x+6,y-29],[x-6,y-29]],p.accent);gem(c,x,y-36,4,p.light);
+      // Stepped threshold
+      box(c,x-58,y+5,116,5,p.edge);box(c,x-56,y+5,112,2,p.accent);
+      box(c,x-66,y+10,132,5,p.stone);box(c,x-73,y+15,146,5,p.wall);box(c,x-75,y+20,150,3,p.void);
     }
     canopy(c,x,y,r,p,rnd){
       stroke(c,x,y,x+8,y+43,'#344737',9);stroke(c,x+5,y+22,x+29,y+40,'#344737',6);
@@ -172,10 +242,10 @@
       for(let i=0;i<12;i++)box(c,x-r+rnd()*r*2,y-r*.5+rnd()*r,4,3,'#527956');
     }
     root(c,x,y,dir,p){for(let i=0;i<3;i++){stroke(c,x,y+i*29,x+dir*(20+i*8),y+36+i*32,'#405343',6-i);stroke(c,x+dir*(20+i*8),y+36+i*32,x+dir*(9+i*4),y+68+i*32,'#405343',4-i);}}
-    mushrooms(c,x,y,p){[[0,0,9],[14,-5,7],[-12,4,5]].forEach(([dx,dy,r])=>{box(c,x+dx-2,y+dy,4,9,'#c2b798');pixelDisk(c,x+dx,y+dy,r,'#6b9c85');box(c,x+dx-2,y+dy-3,3,3,'#d2dfb7');});}
+    mushrooms(c,x,y,p){aura(c,x+2,y+2,22,p.glow,.12);[[0,0,9],[14,-5,7],[-12,4,5]].forEach(([dx,dy,r])=>{oval(c,x+dx,y+dy+8,r*.6,2,p.void);box(c,x+dx-2,y+dy,4,9,'#c8bd9e');pixelDisk(c,x+dx,y+dy,r,'#669e86');pixelDisk(c,x+dx-1,y+dy-2,r*.62,'#8cc4a8');box(c,x+dx-2,y+dy-4,3,3,'#e3f2c8');});}
     shelf(c,x,y,w,h,p,rnd){box(c,x,y,w,h,'#342737');box(c,x+4,y+4,w-8,h-8,'#15182d');const colors=['#7d6d9b','#a57f81','#647f86','#afa182'];for(let row=0;row<2;row++){let xx=x+7;while(xx<x+w-8){const ww=4+Math.floor(rnd()*4),hh=9+Math.floor(rnd()*7);box(c,xx,y+19+row*22-hh,ww,hh,colors[Math.floor(rnd()*4)]);box(c,xx+1,y+21+row*22-hh,ww-2,2,'#c2af93');xx+=ww+2;}box(c,x+2,y+20+row*22,w-4,4,'#846376');}}
     bookPile(c,x,y,p){box(c,x-12,y,26,5,'#756080');box(c,x-8,y-5,24,5,'#c1ad92');box(c,x-9,y-7,26,3,'#8d6e80');box(c,x-5,y-13,20,6,'#6b728b');box(c,x-3,y-12,16,3,'#d4c0a1');}
-    crystal(c,x,y,r,p){oval(c,x,y+r*.6,r,4,p.void);[[0,0,1],[-r*.65,5,.55],[r*.65,5,.6]].forEach(([dx,dy,s])=>{gem(c,x+dx,y-r*s*.5+dy,r*s,p.glow);gem(c,x+dx-2,y-r*s*.55+dy-3,r*s*.55,p.light);});}
+    crystal(c,x,y,r,p){aura(c,x,y,r*2.2,p.glow,.12);oval(c,x,y+r*.6,r,4,p.void);[[0,0,1],[-r*.65,5,.55],[r*.65,5,.6]].forEach(([dx,dy,s])=>{gem(c,x+dx,y-r*s*.5+dy,r*s,p.glow);gem(c,x+dx-2,y-r*s*.55+dy-3,r*s*.55,p.light);box(c,x+dx-2,y-r*s*.78+dy,2,4,'#ffffff');});}
 
     burst(kind='cast'){
       this.flashKind=String(kind);this.flash=1;
@@ -328,12 +398,40 @@
       }
     }
     ambience(c,p,region,t,still){
+      // Warm flickering radial torchlight pools cast color contrast over cool dungeon stone.
       [282,679].forEach((x,i)=>{
-        const yy=41,f=still?0:Math.floor((t+i)*8)%3;aura(c,x,yy,29,region===1?'#b6a0f0':'#ffc697',.06);
-        box(c,x-3,yy-12,7,13,'#db9a79');box(c,x-1,yy-17-f,4,15,'#ffd6a0');box(c,x,yy-10,2,8,'#ffedc0');
+        const yy=41,f=still?0:Math.sin((t+i*1.7)*11)*2,pulse=still?1:.88+.12*Math.sin((t+i)*9.3);
+        const flameCol=region===1?'#c2a4ff':'#ffad5c';
+        if(c.createRadialGradient){
+          const tg=c.createRadialGradient(x,yy+6,4,x,yy+44,108*pulse);
+          tg.addColorStop(0,region===1?'rgba(196,168,255,0.28)':'rgba(255,178,92,0.30)');
+          tg.addColorStop(.45,region===1?'rgba(148,118,225,0.11)':'rgba(255,126,48,0.12)');
+          tg.addColorStop(1,'rgba(0,0,0,0)');
+          c.fillStyle=tg;c.fillRect(x-120,yy-40,240,180);
+        }else{
+          aura(c,x,yy,36,flameCol,.10*pulse);
+        }
+        poly(c,[[x-6,yy],[x,yy-20-f],[x+6,yy],[x+3,yy+2],[x-3,yy+2]],region===1?'#9c7be6':'#e86f30');
+        poly(c,[[x-4,yy],[x,yy-16-f*.7],[x+4,yy]],region===1?'#d2beff':'#ffc86b');
+        box(c,x-1,yy-9,2,7,'#fff6d6');
+        // Tiny rising torch ember
+        if(!still){
+          const ep=(t*1.1+i*.47)%1;
+          c.save();c.globalAlpha=(1-ep)*.65;box(c,x+Math.sin(t*7+i)*5,yy-18-ep*22,2,2,'#ffe49e');c.restore();
+        }
       });
-      aura(c,480,61,51,p.glow,.035);
-      for(let i=0;i<16;i++){const x=54+(i*139.83)%850+Math.sin(t*.25+i)*8,y=63+(i*73.17+t*(i%3+1)*2)%423;c.save();c.globalAlpha=.14+Math.sin(t+i)**2*.3;box(c,x,y,2,2,i%4===0?p.accent:p.light);c.restore();}
+      const gp=still?1:.88+.12*Math.sin(t*2.4);
+      aura(c,480,61,68*gp,p.glow,.065);
+      for(let i=0;i<22;i++){
+        const x=54+(i*139.83)%850+Math.sin(t*.42+i)*12;
+        const y=63+(i*73.17+t*(i%3+1)*2.4)%423;
+        const tw=.12+Math.sin(t*1.9+i*1.3)**2*.38;
+        c.save();c.globalAlpha=tw;
+        const sz=i%5===0?3:2,col=i%4===0?p.accent:p.light;
+        box(c,x,y,sz,sz,col);
+        if(i%5===0&&region===0){c.globalAlpha=tw*.28;oval(c,x+1,y+1,6,5,col);}
+        c.restore();
+      }
       if(region===2){for(let i=0;i<4;i++){c.save();c.globalAlpha=.1+.06*Math.sin(t+i);box(c,i%2?918:27,160+i*75,7,46,p.hot);c.restore();}}
       if(region===3){
         c.save();c.globalAlpha=.4;
@@ -1058,20 +1156,83 @@
     }
     obstacle(c,o,p,region){
       const x=val(o.x),y=val(o.y),w=val(o.w,40),h=val(o.h,40),cx=x+w/2,base=y+h;
-      c.save();c.globalAlpha=.35;oval(c,cx+9,base+2,w*.7,h*.25,p.void);c.restore();
+      const seed=((x*17+y*31+w*7)|0)>>>0;
       if(o.type==='wall'){
-        box(c,x-3,y-23,w+6,h+26,p.void);box(c,x,y-24,w,h+24,p.wall);box(c,x,y-24,w,h*.55+8,p.stone);box(c,x+2,y-24,w-4,3,p.edge);box(c,x,y+h*.55-17,w,4,p.trim);
-        for(let xx=x+24;xx<x+w;xx+=28)box(c,xx,y-21,2,h+18,p.void);
-        if(region===0){box(c,x+3,y-26,w-6,4,p.leaf);box(c,x+9,y-22,8,10,p.leaf);}
+        // Soft directional cast shadow & grounded contact ambient occlusion.
+        c.save();c.globalAlpha=.42;
+        poly(c,[[x-2,base],[x+w+2,base],[x+w+18,base+13],[x+10,base+13]],p.void);
+        c.globalAlpha=.55;box(c,x-4,base-2,w+8,7,p.void);c.restore();
+        const topY=y-25,capH=Math.max(18,Math.round(h*.48+10)),faceY=topY+capH,faceH=Math.max(12,base-faceY);
+        // Outer dark silhouette frame
+        box(c,x-3,topY-2,w+6,capH+faceH+5,p.void);
+        // Beveled sunlit top capstone deck with staggered slab joints
+        box(c,x,topY,w,capH,p.stone);
+        box(c,x+1,topY+1,w-2,3,p.edge);
+        box(c,x+2,topY+1,w-4,1,p.trim);
+        for(let xx=x+30;xx<x+w-10;xx+=34){
+          const jx=xx+(((seed+xx)%5)-2);
+          box(c,jx,topY+3,2,capH-5,p.wall);box(c,jx+2,topY+4,1,capH-6,p.edge);
+        }
+        // Highlighted overhanging cornice lip separating deck from shaded front face
+        box(c,x-1,faceY-3,w+2,5,p.edge);box(c,x,faceY-3,w,2,p.trim);box(c,x,faceY+1,w,2,p.void);
+        // Shaded 2-course running-bond ashlar front masonry face (replaces flat vertical stripes!)
+        box(c,x,faceY+2,w,faceH-2,p.wall);
+        const midH=Math.floor((faceH-4)/2);
+        box(c,x+1,faceY+2+midH,w-2,2,p.void);
+        for(let row=0;row<2;row++){
+          const ry=faceY+3+row*(midH+1),rh=row===0?midH-1:Math.max(4,faceH-midH-6);
+          const step=36,off=row===1?18:0;
+          for(let xx=x+off;xx<x+w-6;xx+=step){
+            const bw=Math.min(step-2,x+w-xx-1);
+            if(bw<8)continue;
+            const alt=((seed+xx*3+row*11)%7);
+            if(alt<2)box(c,xx,ry,bw,rh,p.stone);
+            else if(alt===2){c.save();c.globalAlpha=.35;box(c,xx,ry,bw,rh,p.void);c.restore();}
+            box(c,xx,ry,bw,1,p.edge);
+            if(xx>x+2)box(c,xx-1,ry,2,rh,p.void);
+            if(alt===5&&bw>18&&rh>6){box(c,xx+9,ry+2,1,rh-4,p.void);box(c,xx+10,ry+Math.floor(rh/2),5,1,p.void);}
+          }
+        }
+        // Corner stone quoins & stepped recessed plinth
+        for(const qx of [x,x+w-10]){box(c,qx,faceY+2,10,faceH-3,p.stone);box(c,qx+1,faceY+3,2,faceH-5,p.edge);box(c,qx,faceY+2+midH,10,2,p.void);}
+        box(c,x-1,base-5,w+2,5,p.line);box(c,x,base-5,w,1,p.trim);
+        // Biome overgrowth & ornamental detailing
+        if(region===0){
+          for(let mx=x+6;mx<x+w-14;mx+=26){
+            const mw=14+((seed+mx)%14),mh=3+((seed+mx*3)%4);
+            box(c,mx,topY-2,mw,mh,p.leaf);box(c,mx+2,topY-3,Math.max(4,mw-6),2,p.trim);
+            if(((seed+mx)%3)===0){
+              const vl=8+((seed+mx*5)%14);
+              box(c,mx+5,faceY-2,4,vl,p.leaf);box(c,mx+6,faceY-1,2,Math.max(3,vl-4),'#6ea07e');
+              if(((seed+mx)%2)===0)box(c,mx+6,faceY+vl,2,2,'#d4f2b8');
+            }
+          }
+          // Small creeping moss tuft at bottom plinth
+          box(c,x+14,base-6,12,4,p.leaf);if(w>110)box(c,x+w-34,base-6,14,4,p.leaf);
+        }else if(region===1){
+          for(let rx=x+28;rx<x+w-20;rx+=56){gem(c,rx,faceY+faceH*.5,5,p.accent);gem(c,rx,faceY+faceH*.5,2,p.light);}
+          box(c,x+4,topY+capH/2-1,w-8,2,p.accent);
+        }else if(region===2){
+          for(let rx=x+32;rx<x+w-24;rx+=64){stroke(c,rx-8,faceY+faceH-4,rx+6,faceY+4,p.glow,1.5);box(c,rx,faceY+faceH*.5,3,3,p.hot);}
+          box(c,x+8,topY-1,w-16,2,p.accent);
+        }else{
+          box(c,x+4,topY+2,w-8,2,p.accent);
+          for(let rx=x+24;rx<x+w-20;rx+=48){pixelDisk(c,rx,topY+2,4,'#d991ae');box(c,rx-1,topY+1,2,2,'#ffe9de');}
+        }
       }else{
-        const shaft=Math.max(28,h*.9),cap=Math.max(30,w+4);
-        box(c,x-4,base-8,w+8,12,p.void);box(c,x-1,base-12,w+2,10,p.trim);box(c,x+4,base-shaft-13,w-8,shaft,p.stone);
-        box(c,x+7,base-shaft-10,Math.max(4,w*.15),shaft-4,p.edge);box(c,x+w-11,base-shaft-10,5,shaft-4,p.wall);
-        box(c,cx-cap/2,base-shaft-18,cap,10,p.trim);box(c,cx-cap/2+2,base-shaft-18,cap-4,3,p.accent);
+        c.save();c.globalAlpha=.42;oval(c,cx+10,base+4,w*.72,h*.28,p.void);c.restore();
+        const shaft=Math.max(30,h*.92),cap=Math.max(32,w+6);
+        box(c,x-5,base-8,w+10,12,p.void);box(c,x-2,base-13,w+4,11,p.stone);box(c,x-1,base-13,w+2,3,p.edge);
+        box(c,x+4,base-shaft-13,w-8,shaft,p.stone);
+        box(c,x+6,base-shaft-11,Math.max(4,w*.14),shaft-4,p.edge);
+        box(c,cx-1,base-shaft-11,2,shaft-4,p.wall);
+        box(c,x+w-11,base-shaft-11,5,shaft-4,p.wall);
+        box(c,cx-cap/2-2,base-shaft-20,cap+4,13,p.void);
+        box(c,cx-cap/2,base-shaft-19,cap,11,p.trim);box(c,cx-cap/2+2,base-shaft-19,cap-4,3,p.accent);
         box(c,x+4,base-shaft*.55,w-8,2,p.wall);
-        if(region===0){box(c,x+1,base-shaft-20,w-2,3,p.leaf);box(c,x+w-11,base-shaft-17,6,13,p.leaf);box(c,x+5,base-shaft*.72,7,16,p.leaf);box(c,x+w-14,base-16,8,5,p.leaf);gem(c,x+9,base-shaft-23,3,'#cfe8a8');gem(c,cx+6,base-13,2,'#cfe8a8');}
-        if(region===2){gem(c,cx,base-shaft-21,8,p.glow);}
-        if(region===3){box(c,cx-2,base-shaft-13,4,shaft-2,'#a3b6bc');gem(c,cx,base-shaft-24,9,'#e7b1c9');gem(c,cx-1,base-shaft-26,4,'#ffe4db');}
+        if(region===0){box(c,x+1,base-shaft-21,w-2,4,p.leaf);box(c,x+w-11,base-shaft-18,6,15,p.leaf);box(c,x+5,base-shaft*.72,7,18,p.leaf);gem(c,x+9,base-shaft-24,3,'#d7f2b4');gem(c,cx+6,base-13,2,'#d7f2b4');}
+        if(region===2){aura(c,cx,base-shaft-21,18,p.glow,.14);gem(c,cx,base-shaft-21,8,p.glow);gem(c,cx,base-shaft-23,3,p.light);}
+        if(region===3){box(c,cx-2,base-shaft-13,4,shaft-2,'#b3c6cc');aura(c,cx,base-shaft-24,18,'#f2bfd6',.14);gem(c,cx,base-shaft-24,9,'#e7b1c9');gem(c,cx-1,base-shaft-26,4,'#ffe4db');}
       }
     }
     actorMarker(c,a,kind='player'){
@@ -1155,8 +1316,10 @@
     }
     healthBar(c,e,p){
       if(e.active===false)return;
-      const boss=e.kind==='boss'||e.boss,width=boss?67:34,x=val(e.x)-width/2,y=val(e.y)-(boss?135:70),ratio=clamp(val(e.hp)/Math.max(1,val(e.maxHp,1)),0,1);
-      box(c,x-2,y-2,width+4,8,'#0f1725');box(c,x,y,width,4,'#493341');box(c,x,y,Math.max(0,width*ratio),4,boss?'#eeaa92':'#b992ad');box(c,x,y,Math.max(0,width*ratio),1,boss?'#ffdebb':'#e4bdd1');
+      const boss=e.kind==='boss'||e.boss,width=boss?72:38,x=val(e.x)-width/2,y=val(e.y)-(boss?138:72),ratio=clamp(val(e.hp)/Math.max(1,val(e.maxHp,1)),0,1);
+      box(c,x-2,y-2,width+4,9,'#09101a');box(c,x-1,y-1,width+2,7,'#382936');box(c,x,y,width,5,'#261824');
+      const fw=Math.max(0,width*ratio);
+      box(c,x,y,fw,5,boss?'#e38874':'#cf6f94');box(c,x,y,fw,2,boss?'#ffd9b8':'#f4bdd2');
       if(boss&&e.name){c.save();c.textAlign='center';c.font='bold 12px sans-serif';const label=String(e.name),tw=Math.max(64,label.length*13+16),lx=clamp(val(e.x),tw/2+6,W-tw/2-6);c.fillStyle='#1c1026e6';c.fillRect(lx-tw/2,y-22,tw,16);c.strokeStyle='#eeaa92';c.lineWidth=1;c.strokeRect(lx-tw/2,y-22,tw,16);c.fillStyle='#ffe3cf';c.fillText(label,lx,y-10);c.restore();}
     }
     combatIntent(c,e,a,p,still){
@@ -1215,7 +1378,13 @@
         }else{c.arc(x,y,r,0,TAU);if(kind==='ring'&&inner>0){c.moveTo(x+inner,y);c.arc(x,y,inner,0,TAU,true);}}
       };
       shape();c.fill('evenodd');c.globalAlpha=warning?.72:.92;c.setLineDash(warning?[5,5]:[]);shape();c.stroke();c.setLineDash([]);
-      if(warning&&(kind==='circle'||kind==='rect')){c.save();c.globalAlpha=.5;c.lineWidth=3;shape();c.clip();for(let sx=-r*2;sx<r*2;sx+=18){c.beginPath();c.moveTo(x+sx,y+r);c.lineTo(x+sx+r,y-r);c.stroke();}c.restore();}
+      if(warning&&(kind==='circle'||kind==='rect')&&typeof c.clip==='function'){
+        c.save();c.globalAlpha=.42;c.lineWidth=3;shape();c.clip();
+        const span=kind==='rect'?Math.max(val(h.w,50),val(h.h,50)):r*2;
+        const top=kind==='rect'?y:y-r,bot=kind==='rect'?y+val(h.h,50):y+r,left=kind==='rect'?x:x-r;
+        for(let sx=-span;sx<span*2;sx+=18){c.beginPath();c.moveTo(left+sx,bot);c.lineTo(left+sx+(bot-top),top);c.stroke();}
+        c.restore();
+      }
       if(warning){
         c.globalAlpha=.85;const cx=kind==='rect'?x+val(h.w,50)/2:kind==='line'?(x+val(h.x2,x))/2:x,cy=kind==='rect'?y+val(h.h,50)/2:kind==='line'?(y+val(h.y2,y))/2:y;
         if(kind!=='ring'){box(c,cx-1,cy-6,2,7,color);box(c,cx-1,cy+4,2,2,color);}
