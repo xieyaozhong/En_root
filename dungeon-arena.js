@@ -225,14 +225,37 @@
     var count = boss ? 1 : run.enemy.tutorial ? 2 : room.id === 'waves' ? 5 : run.enemy.kind === 'elite' ? 5 : 3 + run.region % 2;
     var original = run.enemy.maxHp, remaining = run.enemy.hp, maxUsed = 0, hpUsed = 0;
     var spots = formation.spots;
+    var regionSpecies = [
+      ['moth', 'slime', 'mushroom'],
+      ['wisp', 'knight', 'eye'],
+      ['shade', 'golem', 'raven'],
+      ['stardust', 'starling', 'astrolabe']
+    ][Math.min(3, run.region)] || ['moth', 'slime', 'mushroom'];
+    var usedSprites = new Set();
     for (var i = 0; i < count; i++) {
       var maxHp = i === count - 1 ? original - maxUsed : Math.floor(original / count); maxUsed += maxHp;
       var hp = i === count - 1 ? remaining - hpUsed : Math.floor(remaining / count); hpUsed += hp;
       var rolePool = REGION_ROLES[Math.min(3, run.region)] || REGION_ROLES[0];
       var kind = boss ? 'boss' : i === 0 ? formation.roles[i % formation.roles.length] : rolePool[(i + hash(run.seed + ':' + run.encounter)) % rolePool.length];
       var spawnAt = room.id === 'waves' ? i < 2 ? 0 : i < 4 ? 4.5 : 9 : 0;
+      var sprite;
+      if (boss) sprite = run.enemy.sprite || run.enemy.id;
+      else if (run.bondQuest && run.bondQuest.active) sprite = ['stardust', 'starling', 'astrolabe'][i % 3];
+      else if (i === 0) sprite = run.enemy.sprite || run.enemy.id;
+      else {
+        var roleSprite = kind === 'ranged' || kind === 'hexer' ? (run.region === 0 ? 'mushroom' : 'eye')
+          : kind === 'charger' || kind === 'warden' ? (run.region === 0 ? 'slime' : run.region === 2 ? 'golem' : 'knight')
+          : kind === 'skirmisher' ? ['moth', 'wisp', 'raven', 'starling'][Math.min(3, run.region)]
+          : regionSpecies[(i + hash(run.seed + ':sp:' + run.encounter)) % regionSpecies.length];
+        if (usedSprites.has(roleSprite) && usedSprites.size < regionSpecies.length) {
+          var alt = regionSpecies.find(function (sp) { return !usedSprites.has(sp); });
+          if (alt) roleSprite = alt;
+        }
+        sprite = roleSprite;
+      }
+      usedSprites.add(sprite);
       var enemy = { id: boss ? run.enemy.id : run.enemy.id + '-' + i, kind: kind, npcId: run.enemy.npcId || null,
-        sprite: boss ? run.enemy.sprite || run.enemy.id : run.region === 3 || run.bondQuest && run.bondQuest.active ? ['stardust', 'starling', 'astrolabe'][i % 3] : kind === 'ranged' || kind === 'hexer' ? 'eye' : kind === 'charger' || kind === 'warden' ? 'knight' : kind === 'skirmisher' ? ['moth','wisp','raven','starling'][run.region] : run.enemy.id,
+        sprite: sprite,
         variant: kind, tint: kind === 'hexer' ? '#c7a3f3' : kind === 'warden' ? '#8edbca' : kind === 'skirmisher' ? '#ffd391' : null,
         name: boss ? run.enemy.name : ACTOR_NAMES[kind], x: 0, y: 0, r: boss ? 30 : kind === 'charger' || kind === 'warden' ? 20 : 16,
         hp: hp, maxHp: maxHp, alive: hp > 0, active: spawnAt === 0, spawnAt: spawnAt, phase: run.enemy.phase,

@@ -278,7 +278,8 @@
         g.fillStyle = 'rgba(150,215,255,0.55)'; g.fillRect(0, 0, 96, 110);
       } catch (e) { this.busy = false; return; }
       this.busy = false; this.last = now;
-      this.list.push({ cv, x: m.e, y: m.f, life: 0.32, max: 0.32 });
+      const sx = Math.abs(m.a) || 1, sy = Math.abs(m.d) || 1;
+      this.list.push({ cv, x: m.e / sx, y: m.f / sy, life: 0.32, max: 0.32 });
       if (this.list.length > 8) this.list.shift();
     },
     draw(c, dt) {
@@ -439,10 +440,11 @@
     const p = run.arena.player, ratio = matched / Math.max(1, word.length);
     const radius = 34 + ratio * 26 + (still ? 0 : Math.sin(t * 4) * 2);
     c.save();
+    const schoolColor = (Arts.get && Arts.get(run) && Arts.get(run).color) || '#c9f3e0';
     c.globalAlpha = 0.25 + ratio * 0.55;
-    c.strokeStyle = ratio >= 1 ? '#ffd27a' : '#c9f3e0'; c.lineWidth = 2;
+    c.strokeStyle = ratio >= 1 ? '#ffd27a' : schoolColor; c.lineWidth = 2.2;
     c.beginPath(); c.arc(p.x, p.y - 26, radius, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2); c.stroke();
-    c.fillStyle = ratio >= 1 ? '#ffd27a' : '#eafff2';
+    c.fillStyle = ratio >= 1 ? '#ffd27a' : '#fff8e8';
     for (let i = 0; i < matched; i++) {
       const a = -Math.PI / 2 + (i / Math.max(1, word.length)) * Math.PI * 2 + (still ? 0 : t * 0.6);
       c.beginPath(); c.arc(p.x + Math.cos(a) * radius, p.y - 26 + Math.sin(a) * radius, 2.4, 0, Math.PI * 2); c.fill();
@@ -454,7 +456,8 @@
     const c = renderer.ctx; if (!c) return;
     const run = scene && scene.run, paused = !!(scene && scene.paused), dt = paused ? 0 : dtRaw;
     const still = reduced();
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    const dpr = renderer.dpr || 1;
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
     const shake = renderer.shake || 0, t = renderer.clock || 0;
     if (!still && shake > 0) c.translate(Math.round(Math.sin(t * 73) * shake * 3), Math.round(Math.cos(t * 91) * shake * 2));
 

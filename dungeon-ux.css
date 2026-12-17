@@ -22,12 +22,65 @@ html:not(.wr-dev) #pixelLabButton{display:none!important}
 }
 
 /* Seamless arena stage frame & responsive start shortcut (desktop + mobile). */
-.stage-frame{background:#0b171c}
+.stage-frame{
+  background:
+    repeating-linear-gradient(90deg,rgba(214,194,148,.03) 0 1px,transparent 1px 18px),
+    radial-gradient(ellipse at 50% 44%,#13272e 0%,#0a141a 70%,#070e14 100%);
+  border-color:rgba(214,194,148,.34);
+}
+.stage-frame:before{border-color:rgba(214,194,148,.28)}
+.stage-frame .arena{
+  border-inline:1px solid rgba(218,196,148,.3);
+  box-shadow:0 0 30px rgba(2,8,14,.72),inset 0 0 0 1px rgba(236,222,188,.14);
+  transition:box-shadow .18s ease,border-color .18s ease;
+}
+/* Replace stark bright outline with a refined gilded/emerald focus halo. */
+.arena canvas:focus,.arena canvas:focus-visible{outline:none}
+.stage-frame .arena:has(canvas:focus-visible){
+  border-color:rgba(232,208,154,.62);
+  box-shadow:0 0 0 1px rgba(232,208,154,.5),0 0 22px rgba(108,203,173,.22),0 0 30px rgba(2,8,14,.72);
+}
+.stage-frame .arena-vignette{opacity:.38}
+/* Refined frosted-glass HUD badges inside the arena. */
+.arena-hud span{
+  padding:4px 12px;border-radius:999px;
+  background:rgba(8,16,24,.76);
+  border:1px solid rgba(214,196,154,.34);
+  color:#e4ece6;font-weight:600;font-size:.73rem;letter-spacing:.05em;
+  box-shadow:0 3px 12px rgba(2,8,16,.42),inset 0 1px 0 rgba(255,250,235,.08);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+/* School-reactive accent variable derived from the active stance chip. */
+.game-column{--active-school:#ffc083}
+.game-column:has(#schoolBar .school-choice:nth-of-type(2)[aria-pressed="true"]){--active-school:#a8dfff}
+.game-column:has(#schoolBar .school-choice:nth-of-type(3)[aria-pressed="true"]){--active-school:#a9f5cc}
+.game-column:has(#schoolBar .school-choice:nth-of-type(4)[aria-pressed="true"]){--active-school:#ecc0ff}
+/* Crisp vitals alignment & subtle bar sheen. */
+.vitals{align-items:center}
+.vital-block{display:flex;flex-direction:column;justify-content:center}
+.mini-stat{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#hpBar{background:linear-gradient(90deg,#c95f7e 0%,#ef9ca6 58%,#ffd0b8 100%)}
+/* Sharper combat chant typography & contrast. */
+.combat-panel .enemy-intent{color:#d3dde4;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.combat-panel #intentTime{color:#ffd899;font-weight:700;font-variant-numeric:tabular-nums}
+.combat-panel .spell-word{font-weight:800;letter-spacing:.04em;color:#f6faf5;text-shadow:0 1px 8px rgba(0,0,0,.42)}
+.combat-panel .spell-meaning{color:#c9d2dc}
+.combat-panel .spell-form input{border-radius:6px;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.combat-panel .spell-form input[readonly]{background:rgba(12,20,30,.8);border:1px dashed rgba(182,202,218,.36);color:#b7c6d4}
+.combat-panel.is-chanting{
+  border-color:color-mix(in srgb,var(--active-school) 58%,#4c5a6c);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--active-school) 10%,#192230),#18212f);
+}
+.combat-panel.is-chanting .spell-form input{
+  border-color:var(--active-school);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--active-school) 24%,transparent);
+}
 .ux-quickstart{display:none}
 body:not(.in-run) .ux-quickstart:not([hidden]){
   display:flex;align-items:center;gap:10px;
-  padding:10px 14px;background:#16222c;
-  border:1px solid #485b59;border-top:0;border-radius:0 0 10px 10px;
+  padding:10px 14px;
+  background:linear-gradient(120deg,#16242f,#1a2a34);
+  border:1px solid rgba(204,190,152,.32);border-top:0;border-radius:0 0 10px 10px;
 }
 .ux-quickstart>button{flex:1 1 0;min-height:44px;margin:0;white-space:nowrap}
 .ux-quickstart>button.primary{flex-grow:1.45}
@@ -84,33 +137,105 @@ body:not(.in-run) .ux-quickstart-note:not(:empty){display:block;margin:6px 4px 1
   body:not(.in-run):not(.touch-layout) .vitals{padding:7px 14px}
   body:not(.in-run):not(.touch-layout) .arena{width:min(100%,calc((100dvh - 380px)*16/9));max-height:none;margin-inline:auto}
 
-  body.in-run:not(.touch-layout) .topbar{height:42px}
+  body.in-run:not(.touch-layout) .game-layout{grid-template-columns:minmax(0,1fr) 304px;gap:16px}
+  body.in-run:not(.touch-layout) .topbar{height:40px}
   body.in-run:not(.touch-layout) .page-heading{padding:2px 0 2px}
   body.in-run:not(.touch-layout) .page-heading .eyebrow{display:none}
-  body.in-run:not(.touch-layout) .page-heading h1{font-size:1.15rem;margin:0}
+  body.in-run:not(.touch-layout) .page-heading h1{font-size:1.12rem;margin:0}
   body.in-run:not(.touch-layout) .heading-meta .quiet-button,
-  body.in-run:not(.touch-layout) .heading-meta .feel-chart-button{min-height:30px;padding:3px 8px}
+  body.in-run:not(.touch-layout) .heading-meta .feel-chart-button{min-height:28px;padding:3px 8px}
   body.in-run:not(.touch-layout) .track-caption{margin:0 0 2px;font-size:.62rem;line-height:1.15}
-  body.in-run:not(.touch-layout) .stage-top{padding:4px 12px}
-  body.in-run:not(.touch-layout) .stage-top .chapter{font-size:.56rem}
-  body.in-run:not(.touch-layout) .stage-top h2{font-size:.9rem;margin:1px 0 0}
-  body.in-run:not(.touch-layout) .vitals{padding:4px 14px;gap:14px}
-  body.in-run:not(.touch-layout) .vitals .quick-potion{min-height:34px;padding:3px 8px}
-  body.in-run:not(.touch-layout) .arena{width:min(100%,calc(clamp(320px,100dvh - 392px,480px)*16/9));height:auto;max-height:none;margin-inline:auto}
+  body.in-run:not(.touch-layout) .stage-top{padding:3px 12px;min-height:0}
+  body.in-run:not(.touch-layout) .stage-top .chapter{font-size:.54rem;line-height:1.1}
+  body.in-run:not(.touch-layout) .stage-top h2{font-size:.86rem;margin:0;line-height:1.2}
+  body.in-run:not(.touch-layout) .stage-controls{gap:6px}
+  body.in-run:not(.touch-layout) .stage-controls .icon-button{min-height:28px;height:28px;width:30px;padding:2px;font-size:.88rem}
+  body.in-run:not(.touch-layout) .stage-controls .inventory-trigger{width:auto;padding:2px 9px;gap:4px;font-size:.69rem}
+  body.in-run:not(.touch-layout) .floor-label{padding:2px 8px;font-size:.68rem}
+  body.in-run:not(.touch-layout) .vitals{padding:3px 14px;gap:14px}
+  body.in-run:not(.touch-layout) .vital-label{margin-bottom:3px;font-size:.68rem}
+  body.in-run:not(.touch-layout) .mini-stat small{margin-bottom:1px;font-size:.6rem;line-height:1.1}
+  body.in-run:not(.touch-layout) .mini-stat b{font-size:.85rem;line-height:1.1}
+  body.in-run:not(.touch-layout) .vitals .quick-potion{min-height:28px;height:28px;padding:2px 7px}
+  body.in-run:not(.touch-layout) .arena{width:min(100%,calc(clamp(320px,100dvh - 328px,508px)*16/9));height:auto;max-height:none;margin-inline:auto}
   body.in-run:not(.touch-layout) .arena canvas{display:block;width:100%;height:auto}
+
+  /* Compact desktop sidebar so all 4 panels (incl. 5-line floor intel + bond card) sit flush inside 1280x800. */
+  body.in-run:not(.touch-layout) .sidebar{gap:6px}
+  body.in-run:not(.touch-layout) .side-panel{
+    padding:8px 12px;border-radius:10px;
+    border-color:rgba(196,210,214,.22);
+    background:linear-gradient(150deg,rgba(28,42,53,.96),rgba(20,31,41,.96));
+    box-shadow:inset 0 1px 0 rgba(255,250,235,.06),0 6px 18px rgba(2,8,16,.24);
+  }
+  body.in-run:not(.touch-layout) .side-panel .panel-title{margin-bottom:4px;padding-bottom:3px}
+  body.in-run:not(.touch-layout) .side-panel .panel-title h2{font-size:.78rem;letter-spacing:.05em}
+  body.in-run:not(.touch-layout) .side-panel .queue-list{gap:5px}
+  body.in-run:not(.touch-layout) .side-panel .queue-item{padding-bottom:5px;gap:8px;align-items:center}
+  body.in-run:not(.touch-layout) .side-panel .queue-item:last-child{padding-bottom:0;border-bottom:0}
+  body.in-run:not(.touch-layout) .side-panel .queue-item .queue-icon{width:30px;height:30px;border-radius:6px}
+  body.in-run:not(.touch-layout) .side-panel .queue-item .queue-icon .dungeon-icon{width:17px;height:17px}
+  body.in-run:not(.touch-layout) .side-panel .queue-item b{font-size:.77rem;line-height:1.15}
+  body.in-run:not(.touch-layout) .side-panel .queue-item small{font-size:.63rem;line-height:1.25}
+  body.in-run:not(.touch-layout) .side-panel .bag-items{gap:5px}
+  body.in-run:not(.touch-layout) .side-panel .bag-item{padding:6px 9px;gap:8px;align-items:center}
+  body.in-run:not(.touch-layout) .side-panel .bag-item .item-emblem{width:26px;height:28px}
+  body.in-run:not(.touch-layout) .side-panel .bag-item b{font-size:.75rem;line-height:1.15}
+  body.in-run:not(.touch-layout) .side-panel .bag-item small{font-size:.61rem;line-height:1.32;text-wrap:pretty}
+  body.in-run:not(.touch-layout) .side-panel .card-effect{margin:3px 0 0;font-size:.59rem;line-height:1.25}
+  body.in-run:not(.touch-layout) .side-panel p{font-size:.63rem;line-height:1.35;margin:3px 0 0;text-wrap:pretty}
+  body.in-run:not(.touch-layout) .side-panel .expedition-notes{padding:6px 8px;margin:0;border-radius:7px}
+  body.in-run:not(.touch-layout) .side-panel .expedition-notes b{font-size:.69rem;line-height:1.22}
+  body.in-run:not(.touch-layout) .side-panel .expedition-notes p{font-size:.6rem;line-height:1.3;margin:2px 0 0}
+  body.in-run:not(.touch-layout) .side-panel .expedition-notes small{display:block;font-size:.57rem;line-height:1.24;margin-top:2px;opacity:.88}
+  body.in-run:not(.touch-layout) .side-panel .expedition-notes .bond-save-note{display:none}
+  /* Compact Lumina bond card so all four sidebar panels sit cleanly inside 1280x800 without slicing. */
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-summary{gap:9px;align-items:center}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-summary>div:first-child,
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-summary .portrait,
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-summary .lumina-portrait{width:46px;height:46px;padding:0;flex:none}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-summary img,
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-summary canvas{width:46px;height:46px;flex:none}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-copy .eyebrow{display:none}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-copy h3{font-size:.77rem;margin:0 0 2px;line-height:1.2}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-copy small,
+  body.in-run:not(.touch-layout) .side-panel.story-journal .bond-copy p{font-size:.58rem;margin:2px 0 0;line-height:1.2}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .gift-pouch{margin-top:6px;gap:4px;font-size:.57rem}
+  body.in-run:not(.touch-layout) .side-panel.story-journal .gift-pouch>span{padding:2px 5px}
+  body.in-run:not(.touch-layout) .side-panel.story-journal>.bond-save-note{display:none}
+  body.in-run:not(.touch-layout) .side-panel.story-journal [data-open-journal]{margin-top:6px;min-height:26px;height:26px;padding:2px 8px;font-size:.66rem}
+
+  /* Slim translucent chant bar on desktop so the upper arena, gate, and torches stay visible. */
+  body.in-run:not(.touch-layout) .chant-qte{
+    top:8px;width:fit-content;min-width:300px;max-width:min(480px,62%);
+    padding:5px 12px;background:rgba(10,16,26,.68);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  }
+  body.in-run:not(.touch-layout) .chant-qte .qte-top{font-size:.61rem;gap:8px}
+  body.in-run:not(.touch-layout) .chant-qte .qte-top>span{font-size:.57rem}
+  body.in-run:not(.touch-layout) .chant-qte .feel-perfect-chip{padding:1px 6px;font-size:.58rem;margin-right:4px}
+  body.in-run:not(.touch-layout) .chant-qte .qte-time-meter{margin:4px 0 5px;height:2px}
+  body.in-run:not(.touch-layout) .chant-qte .qte-letters{min-height:27px;gap:4px}
+  body.in-run:not(.touch-layout) .chant-qte .qte-letter{min-width:24px;height:27px;font-size:1rem;padding:0 4px;border-bottom-width:2px}
+  body.in-run:not(.touch-layout) .chant-qte .qte-bottom{margin-top:5px;gap:7px}
+  body.in-run:not(.touch-layout) .chant-qte .qte-bottom>span{font-size:.61rem}
+  body.in-run:not(.touch-layout) .chant-qte .qte-bottom>b{font-size:.6rem}
+  body.in-run:not(.touch-layout) .chant-qte .qte-next kbd{min-width:19px;height:19px;font-size:.78rem}
+  body.in-run:not(.touch-layout) .chant-qte .qte-progress-meter{margin-top:4px;height:2px}
 
   body.in-run:not(.touch-layout) .game-column{display:flex;flex-direction:column}
   body.in-run:not(.touch-layout) .game-column>.stage-frame{order:1}
   body.in-run:not(.touch-layout) .game-column>.action-panel{order:2;position:static;border-radius:0}
-  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel{padding:6px 14px;gap:3px 14px}
-  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-word{font-size:clamp(1.05rem,1.6vw,1.35rem);line-height:1.2}
-  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-meaning{margin-top:1px}
-  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-form input{padding:6px 10px}
-  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-form button{padding:6px 12px}
-  body.in-run:not(.touch-layout) .game-column>.movement-bar{order:3;padding:3px 12px;gap:12px}
-  body.in-run:not(.touch-layout) .game-column>.movement-bar .chant-button{min-height:30px;padding:3px 12px}
-  body.in-run:not(.touch-layout) .game-column>.school-bar{order:4;padding:3px 10px;border-radius:0 0 10px 10px}
-  body.in-run:not(.touch-layout) .game-column>.school-bar .school-choice{min-height:28px;padding:2px 8px}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel{padding:4px 14px;gap:2px 14px}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-word{font-size:clamp(1rem,1.45vw,1.25rem);line-height:1.15}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-meaning{margin-top:0;font-size:.68rem}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-form input{padding:4px 10px;font-size:.82rem}
+  body.in-run:not(.touch-layout) .game-column>.action-panel.combat-panel .spell-form button{min-height:30px;padding:4px 12px}
+  body.in-run:not(.touch-layout) .game-column>.movement-bar{order:3;padding:2px 12px;gap:10px}
+  body.in-run:not(.touch-layout) .game-column>.movement-bar .chant-button{min-height:26px;height:26px;padding:2px 10px;font-size:.7rem}
+  body.in-run:not(.touch-layout) .game-column>.school-bar{order:4;padding:2px 10px;border-radius:0 0 10px 10px}
+  body.in-run:not(.touch-layout) .game-column>.school-bar .school-choice{min-height:24px;height:24px;padding:1px 7px;gap:5px;font-size:.66rem}
+  body.in-run:not(.touch-layout) .game-column>.school-bar .school-choice .school-symbol{width:17px;height:17px;font-size:.64rem;border-radius:4px}
   body.in-run:not(.touch-layout) .game-column>.party-strip{order:5}
   body.in-run:not(.touch-layout) .game-column>.story-strip{order:6}
   body.in-run:not(.touch-layout) .game-column>.under-stage{order:7;margin-top:6px}
@@ -129,7 +254,9 @@ body.in-run.touch-layout .arena{width:100%;margin-inline:0}
 .chant-qte{
   top:12px;bottom:auto;
   width:min(560px,84%);padding:9px 14px;
-  background:rgba(13,19,31,.86);
+  background:rgba(11,17,28,.88);
+  border-color:color-mix(in srgb,var(--active-school,#b89ef0) 58%,rgba(255,255,255,.14));
+  border-top:2px solid var(--active-school,#c9b5ff);
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
 }
 .arena:has(#bossBanner:not([hidden])) .chant-qte{top:70px}
@@ -137,8 +264,9 @@ body.in-run.touch-layout .arena{width:100%;margin-inline:0}
   bottom:12px;left:50%;right:auto;transform:translateX(-50%);
   max-width:calc(100% - 28px);
   padding:3px 14px;border-radius:999px;
-  background:rgba(9,17,24,.82);
-  border:1px solid rgba(118,172,156,.36);
+  background:rgba(8,16,24,.72);
+  border:1px solid rgba(196,214,192,.3);
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .arena-caption:empty{display:none}

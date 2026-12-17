@@ -48,13 +48,19 @@
     c.save();
     // Raised inset border — a shallow perspective extrusion, not a fake
     // collision wall. Works with existing 960×540 collision coordinates.
-    c.globalAlpha=.72;
+    c.globalAlpha=.68;
     line(c,30,60,30,500,'#090d18',8);
     line(c,930,60,930,500,'#0b101c',8);
     line(c,31,503,929,503,'#0c1721',8);
     line(c,37,68,37,493,info.shade,2);
     line(c,923,68,923,493,info.shade,2);
-    c.globalAlpha=.28;line(c,40,493,918,493,info.color,2);
+    c.globalAlpha=.26;line(c,40,493,918,493,info.color,2);
+    // Subtle gilded L-shaped corner brackets anchor the HD-2D chamber frame.
+    c.globalAlpha=.42;
+    for(const [cx,cy,sx,sy] of [[39,67,1,1],[921,67,-1,1],[39,491,1,-1],[921,491,-1,-1]]){
+      line(c,cx,cy,cx+sx*18,cy,'#e4cca0',2);line(c,cx,cy,cx,cy+sy*18,'#e4cca0',2);
+      diamond(c,cx+sx*4,cy+sy*4,2.5,info.color);
+    }
     if(boss){
       // Fixed rays read as high-volume ambient light but never as hitboxes.
       c.globalAlpha=.10;
@@ -162,10 +168,17 @@
     const x=num(actor.x),y=num(actor.y),boss=kind==='boss';
     const size=boss?Math.max(31,num(actor.r,26)*1.4):kind==='player'?20:15;
     c.save();
-    // Cast shadow is directional and grounded in the actual physics feet.
-    c.globalAlpha=.37;ellipse(c,x+6,y+6,size,Math.max(5,size*.24),'#030912');
-    c.globalAlpha=.24;ellipse(c,x+11,y+10,size*1.16,Math.max(3,size*.17),'#132234');
-    c.globalAlpha=.18;ellipse(c,x-3,y+1,size*.75,Math.max(2,size*.10),'#dcefff');
+    // Soft grounded contact shadow + directional cast shadow at the physics feet.
+    if(c.createRadialGradient){
+      c.save();c.translate(x+3,y+4);c.scale(1,0.34);
+      const sg=c.createRadialGradient(0,0,1,0,0,size*1.28);
+      sg.addColorStop(0,'rgba(2,7,14,0.58)');sg.addColorStop(.58,'rgba(4,12,22,0.32)');sg.addColorStop(1,'rgba(4,12,22,0)');
+      c.fillStyle=sg;c.beginPath();c.arc(0,0,size*1.28,0,TAU);c.fill();c.restore();
+    }else{
+      c.globalAlpha=.37;ellipse(c,x+5,y+5,size,Math.max(5,size*.24),'#030912');
+      c.globalAlpha=.22;ellipse(c,x+9,y+8,size*1.16,Math.max(3,size*.17),'#132234');
+    }
+    c.globalAlpha=.14;ellipse(c,x-2,y+1,size*.72,Math.max(2,size*.09),'#dcefff');
     c.restore();
   }
   function actorRim(c,actor,kind='enemy',t=0,still=false){
