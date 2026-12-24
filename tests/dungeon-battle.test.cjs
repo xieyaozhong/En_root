@@ -2,7 +2,7 @@
 // The fight itself, without a screen: every creature, every guardian and every kind of room is played to the end.
 const assert = require('node:assert/strict');
 const Engine = require('../dungeon-engine.js'), Boons = require('../dungeon-boons.js'), Battle = require('../dungeon-battle.js'), Rooms = require('../dungeon-rooms.js');
-const FOES = require('../dungeon-foes.js').FOES, LORDS = require('../dungeon-lords.js').LORDS;
+const Lexicon = require('../dungeon-lexicon.js'), FOES = require('../dungeon-foes.js').FOES, LORDS = require('../dungeon-lords.js').LORDS;
 const { play, seeded, withSeed } = require('./helpers/player.cjs');
 const REGION = { thorn: 0, spore: 0, merchant: 0, healer: 0, witch: 1, prism: 1, smith: 1, cartographer: 1, lantern: 1, king: 2, hollow: 2, ferryman: 2, echo: 2, sentinel: 2, constellation: 3, astral: 3, cometqueen: 3, lumina: 3 };
 
@@ -45,5 +45,18 @@ withSeed('rules', () => {
   assert.equal(b.type('s'), 'hit'); assert.equal(b.type('x') === 'hit', false, 'a wrong letter does not count'); for (const c of 'tone') b.type(c); let landed = false; for (let i = 0; i < 90; i++) { b.update(1 / 60, { mx: 0, my: 0 }); landed = landed || f.hp < f.maxHp; } assert.ok(landed, 'a finished word strikes');
   assert.ok(f.word && f.word !== 'stone' && f.typed === 0, 'and the enemy gets a new one');
   const hp = run.player.hp; b.hero.inv = 0; b.hero.dashT = 0; run.player.shield = 0; assert.ok(b.strike(9, { x: b.hero.x + 10, y: b.hero.y, name: '測試' })); assert.ok(run.player.hp < hp, 'being hit hurts'); for (let i = 0; i < 40; i++) b.update(1 / 60, { mx: 0, my: 0 }); const now = run.player.hp; b.hero.inv = 0; assert.ok(b.dash(1, 0), 'a dash is ready again'); b.strike(9, { x: b.hero.x + 10, y: b.hero.y, name: '測試' }); assert.equal(run.player.hp, now, 'dashing goes through attacks');
+});
+// 5. On a phone words are spelled in pieces. Whatever eats letters, a key must always continue the word (a moth once left "m|inute" with no key for "i").
+withSeed('bite', () => {
+  const run = runAt(3, 'bite'), b = Battle.create(run, { kind: 'battle', trial: 'clear', touch: true }); b.waves.length = 0; b.foes.length = 0; b.stage = 'fight'; const f = b.spawn('mushroom', b.hero.x + 90, b.hero.y + 40, { idle: 99 }), moth = b.spawn('moth', b.hero.x - 120, b.hero.y, { idle: 99 }); f.spawn = moth.spawn = 0; f.word = 'minute'; f.zh = '分鐘'; f.typed = 0; b.word = f; b.type('m'); b.type('i'); assert.equal(f.typed, 2);
+  b.begin(moth, FOES.moth.moves.find(m => m.id === 'nibble')); for (let i = 0; i < 90; i++) b.update(1 / 60, { mx: 0, my: 0 }); assert.equal(f.typed, 0, 'a whole piece is lost, never half of one'); assert.ok(b.fits(f));
+  for (const list of Lexicon.LEVELS) for (const w of list) { const t = { word: w.word, typed: 0 }; let at = 0; for (const p of Lexicon.chunks(w.word)) { at += p.length; for (const n of [0, 1, 2, 3]) { t.typed = at; b.unspell(t, n, 1); assert.ok(t.typed <= at && b.fits(t), `${w.word}: ${at} letters, ${n} eaten`); } } for (let k = 1; k < w.word.length; k++) { t.typed = k; b.unspell(t, 0); assert.ok(b.fits(t), w.word + ' recovers from any stray letter'); } }
+  const pc = Battle.create(runAt(3, 'bite'), { kind: 'battle', trial: 'clear' }), t = { word: 'minute', typed: 4 }; pc.unspell(t, 2, 1); assert.equal(t.typed, 2, 'on a keyboard single letters come back');
+});
+for (let k = 0; k < 36; k++) withSeed('thumbs' + k, () => { const run = runAt([1, 2, 3, 4, 8, 9, 14, 15, 20][k % 9], 'thumbs' + k), b = Battle.create(run, { kind: 'battle', trial: ['clear', 'dark', 'nests', 'tide'][k % 4], touch: true }); const r = play(b, { keys: Lexicon.keys, dodge: 0.3, miss: 0.2, max: 220, watch: sane }); assert.ok(r.over, 'the room ends'); });
+// 6. The way in: the first room is slow and mild, later ones are not, and the hardest setting never helps.
+withSeed('start', () => {
+  const at = (e, difficulty, touch) => { const run = runAt(e, 'start'); run.difficulty = difficulty; return Battle.create(run, { kind: 'battle', trial: 'clear', touch }).mode; }; let last = 0; for (const e of [0, 1, 2, 3, 4, 7, 14]) { const m = at(e, 'standard', true); assert.ok(m.hit >= last, 'danger only grows'); last = m.hit; } assert.ok(at(0, 'standard', true).hit < 0.5 && at(0, 'standard', true).tele > 1.4 && at(0, 'standard', true).crowd === 1); assert.equal(at(14, 'standard', false).hit, 1); assert.deepEqual([at(0, 'veteran', true).hit, at(0, 'veteran', true).rest], [1.3, 1]);
+  const b = Battle.create(Object.assign(runAt(0, 'start'), { boons: [] }), { kind: 'battle', trial: 'clear' }), kinds = new Set([...b.foes.map(f => f.type), ...b.waves.flat().map(w => w.type)]); assert.deepEqual([...kinds].sort(), ['moth', 'slime'], 'nothing that shields or eats letters in the first room'); b.stage = 'fight'; b.lesson = 5; for (const f of b.foes) { f.spawn = 0; f.idle = 0; } for (let i = 0; i < 240; i++) b.update(1 / 60, { mx: 0, my: 0 }); assert.ok(b.foes.every(f => !f.act), 'a newcomer spells the first word in peace');
 });
 console.log(`PASS battle: ${tricks} creature tricks, 18 guardians (${report.join(', ')}), 48 trial rooms.`);

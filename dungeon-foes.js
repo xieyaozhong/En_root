@@ -15,7 +15,7 @@
   const dist = (b, f) => hypot(b.hero.x - f.x, b.hero.y - f.y);
   /** Leaps to a spot and lands with a blast. */
   function* leap(b, f, x, y, r, t, dmg, o) {
-    const p = b.near(x, y, f.r, !f.fly); b.circle(p.x, p.y, r, t + 0.02, dmg, { owner: f, ...o }); const d = hypot(p.x - f.x, p.y - f.y), a = Math.atan2(p.y - f.y, p.x - f.x); b.act(f, 'active', t); b.lunge(f, a, d, t, { air: true }); f.leapT = t; f.leapD = t; f.leapH = Math.min(110, 46 + d * 0.16);
+    const p = b.near(x, y, f.r, !f.fly); b.circle(p.x, p.y, r, t + 0.02, dmg, { owner: f, ...o }); t *= b.mode.tele; const d = hypot(p.x - f.x, p.y - f.y), a = Math.atan2(p.y - f.y, p.x - f.x); b.act(f, 'active', t); b.lunge(f, a, d, t, { air: true }); f.leapT = t; f.leapD = t; f.leapH = Math.min(110, 46 + d * 0.16);
     yield t; f.x = p.x; f.y = p.y; f.leapT = 0;
   }
   const minis = (b, f, n) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.6, p = b.near(f.x + Math.cos(a) * 44, f.y + Math.sin(a) * 34, 12, true); b.spawn(f.type, p.x, p.y, { hp: 0.32, scale: 0.68, minion: true, spawn: 0.35, set: { mini: true } }); } };
@@ -35,15 +35,15 @@
       moves: [
         { id: 'dust', max: 460, *run(b, f) { b.aimAt(f); yield b.act(f, 'windup', 0.58); const a = b.aimAt(f); b.act(f, 'active', 0.35); b.fan(f.x, f.y - 30, a, f.elite ? 7 : 3, f.elite ? 1.5 : 0.62, 168, 7 * D(b), { kind: 'dust', r: 8, color: '#c79bff' }); yield 0.35; yield b.act(f, 'recover', 0.35); } },
         { id: 'swoop', max: 380, *run(b, f) { const a = b.aimAt(f), d = clamp(dist(b, f) + 90, 190, 380); b.line(f.x, f.y, a, d, 40, 0.62, 0, { owner: f }); yield b.act(f, 'windup', 0.64); b.act(f, 'active', 0.36); yield b.lunge(f, a, d, 0.36, { dmg: 9 * D(b), kind: 'bite', reach: 8, air: true }); yield b.act(f, 'recover', 0.6); } },
-        { id: 'nibble', min: 90, max: 420, w: -0.8, if: b => !!b.word && b.word.kind !== 'support' && b.word.typed > 1, *run(b, f) { b.aimAt(f); yield b.act(f, 'windup', 0.7); const t = b.word; b.act(f, 'active', 0.3); if (t && t.typed > 1 && dist(b, f) < 440) { t.typed = Math.max(1, t.typed - 2); b.emit('nibble', { t, f }); } yield 0.3; yield b.act(f, 'recover', 0.9); } }
+        { id: 'nibble', min: 90, max: 420, w: -0.8, if: b => (b.run.encounter || 0) > 1 && !!b.word && b.word.kind !== 'support' && b.word.typed > 1, *run(b, f) { b.aimAt(f); yield b.act(f, 'windup', 0.7); const t = b.word; b.act(f, 'active', 0.3); if (t && t.word && t.typed > 1 && dist(b, f) < 440) { b.unspell(t, 2, 1); b.emit('nibble', { t, f }); } yield 0.3; yield b.act(f, 'recover', 0.9); } }
       ]
     },
     mushroom: {
       name: '孢子書靈', hp: 36, r: 18, h: 50, speed: 56, words: 0.35, keep: 170, mat: 'plant', color: '#f0a878',
       moves: [
-        { id: 'spores', *run(b, f) { b.aimAt(f); yield b.act(f, 'windup', 0.5); b.act(f, 'active', 0.7); for (let i = 0; i < (f.elite ? 5 : 3); i++) { const h = b.hero; b.circle(h.x + (i ? b.range(-74, 74) : 0), h.y + (i ? b.range(-56, 56) : 0), 50, 0.95, 8 * D(b), { owner: f, color: '#ffb27a', kind: 'spore', then: (B, q) => B.zone(q.x, q.y, 42, 2.6, { kind: 'spore', dmg: 3 * D(B), slow: 0.75 }) }); yield 0.24; } yield b.act(f, 'recover', 0.7); } },
+        { id: 'spores', *run(b, f) { b.aimAt(f); yield b.act(f, 'windup', 0.5); b.act(f, 'active', 0.7); for (let i = 0; i < (f.elite ? 5 : 3); i++) { const h = b.hero; b.circle(h.x + (i ? b.range(-74, 74) : 0), h.y + (i ? b.range(-56, 56) : 0), 50, 0.95, 8 * D(b), { owner: f, color: '#ffb27a', kind: 'spore', then: (B, q) => B.zone(q.x, q.y, 42, B.region ? 2.6 : 1.9, { kind: 'spore', dmg: (B.region ? 3 : 2) * D(B), slow: 0.8 }) }); yield 0.24; } yield b.act(f, 'recover', 0.7); } },
         { id: 'puff', max: 130, w: 1.4, *run(b, f) { b.circle(f.x, f.y, 104, 0.72, 10 * D(b), { owner: f, color: '#ffb27a', kind: 'spore' }); yield b.act(f, 'windup', 0.72); b.act(f, 'active', 0.3); b.burst(f.x, f.y - 12, f.elite ? 12 : 6, 120, 6 * D(b), { kind: 'dust', r: 7, color: '#ffc79a', life: 2.4 }); yield 0.3; yield b.act(f, 'recover', 0.7); } },
-        { id: 'chapter', if: (b, f) => b.foes.some(o => o !== f && !o.dead && o.shield <= 0 && !(o.boss && b.t < (o.blessT || 0)) && hypot(o.x - f.x, o.y - f.y) < 280), *run(b, f) { yield b.act(f, 'windup', 0.8); b.act(f, 'active', 0.4); for (const o of b.foes) if (!o.dead && o !== f && o.spawn <= 0 && hypot(o.x - f.x, o.y - f.y) < 290) { if (o.boss) { if (b.t < (o.blessT || 0)) continue; o.blessT = b.t + 10; } o.shield = Math.max(o.shield, Math.round(o.maxHp * (o.boss ? 0.03 : 0.3))); b.emit('blessed', { t: o, from: f }); } yield 0.4; yield b.act(f, 'recover', 0.8); } }
+        { id: 'chapter', if: (b, f) => (b.run.encounter || 0) > 1 && b.foes.some(o => o !== f && !o.dead && o.shield <= 0 && !(b.t < (o.blessT || 0)) && hypot(o.x - f.x, o.y - f.y) < 280), *run(b, f) { yield b.act(f, 'windup', 0.8); b.act(f, 'active', 0.4); for (const o of b.foes) if (!o.dead && o !== f && o.spawn <= 0 && hypot(o.x - f.x, o.y - f.y) < 290) { if (b.t < (o.blessT || 0)) continue; o.blessT = b.t + 10; o.shield = Math.max(o.shield, Math.round(o.maxHp * (o.boss ? 0.03 : 0.22))); b.emit('blessed', { t: o, from: f }); } yield 0.4; yield b.act(f, 'recover', 0.8); } }
       ]
     },
     // ------------------------------------------------------------------ 碎月書庫

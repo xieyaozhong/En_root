@@ -22,6 +22,13 @@
   const TAU = Math.PI * 2, STEP = 1 / 60, CELL = 40;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hypot = Math.hypot, lerp = (a, b, q) => a + (b - a) * q;
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  /** The first rooms teach, so they hurt less, warn longer and send fewer attackers at once. Phones, where one thumb steers and
+   *  the other spells, keep a small part of that help all the way. The hardest setting has none of it. */
+  function easeIn(mode, run, touch) {
+    const e = run.encounter || 0, r = Math.floor(e / 6); mode.rest = 1; mode.crowd = 2 + Math.floor(Math.min(3, r) / 2); if (run.difficulty === 'veteran') return mode;
+    mode.hit *= (r === 0 ? [0.5, 0.6, 0.7, 0.78, 0.84, 0.86][e] : r === 1 ? 0.93 : 1) * (touch ? 0.86 : 1); mode.tele *= (r === 0 ? 1.28 - e * 0.03 : r === 1 ? 1.08 : 1) * (touch ? 1.14 : 1); mode.rest = (r === 0 ? 1.55 - e * 0.07 : r === 1 ? 1.12 : 1) * (touch ? 1.22 : 1);
+    if (e < 2) mode.crowd = 1; else if (touch && r < 2) mode.crowd = 2; return mode;
+  }
   const DIFFICULTY = { story: { hit: 0.6, shot: 0.86, tele: 1.18, hp: 0.82 }, standard: { hit: 1, shot: 1, tele: 1, hp: 1 }, veteran: { hit: 1.3, shot: 1.12, tele: 0.88, hp: 1.12 } };
   const RUNES = ['nova', 'burst', 'pulse', 'blast', 'orbit', 'quake', 'cycle', 'helix', 'flare', 'ripple'];
   const WARDS = ['guard', 'ward', 'shell', 'bulwark', 'fort', 'haven', 'ironclad', 'keep', 'mantle', 'veil'];
@@ -36,7 +43,7 @@
   class Battle {
     constructor(run, o) {
       this.run = run; this.o = o; this.room = o.room; this.seed = String(run.seed) + ':fight:' + (run.encounter || 0) + ':' + (o.salt || ''); this.random = o.random || rngOf(this.seed);
-      this.mode = { ...(DIFFICULTY[run.difficulty] || DIFFICULTY.standard) }; if (relic(run, 'clock')) this.mode.tele *= 1.15; this.region = clamp(run.region || 0, 0, 3);
+      this.mode = { ...(DIFFICULTY[run.difficulty] || DIFFICULTY.standard) }; easeIn(this.mode, run, !!o.touch); if (relic(run, 'clock')) this.mode.tele *= 1.15; this.region = clamp(run.region || 0, 0, 3);
       this.t = 0; this.clock = 0; this.rest = 0; this.stop = 0; this.slow = { k: 1, t: 0 }; this.freeze = 0; this.events = []; this.id = 1;
       this.foes = []; this.shots = []; this.bolts = []; this.teles = []; this.zones = []; this.props = []; this.waves = []; this.allies = []; this.later = []; this.picks = [];
       this.over = null; this.stage = 'arrive'; this.stageT = 0; this.combo = 0; this.comboT = 0; this.bestCombo = 0; this.word = null; this.lock = null; this.resonant = 0; this.recent = []; this.avoid = o.avoid || new Set(); this.touch = !!o.touch;
@@ -149,6 +156,14 @@
       if (this.own('revoke') && !(this.revokeT > 0)) { this.revokeT = this.val('revoke'); this.emit('wrong', { t, saved: true }); return; }
       t.flawed = true; if (this.combo > 0) this.emit('comboLost', { n: this.combo }); this.combo = 0; this.emit('wrong', { t });
     }
+    /** Something eats letters off a half-spelled word, keeping at least `least`. Touch players spell in pieces, so they lose whole
+     *  pieces: half a piece left standing would be a word that no key can continue. */
+    unspell(t, n, least) {
+      if (!t || !t.word) return; let k = Math.max(least || 0, t.typed - n); if (this.touch) { let at = 0, cut = 0; for (const p of Lexicon.chunks(t.word)) { at += p.length; if (at > k) break; cut = at; } k = cut; }
+      t.typed = Math.min(t.typed, k); if (!t.typed) t.t0 = 0;
+    }
+    /** Touch only: whether one of the keys on screen continues the word as it stands. */
+    fits(t) { const rest = t.word.slice(t.typed); return !rest || Lexicon.keys(t.word).some(p => rest.startsWith(p)); }
     cancel() { const t = this.word; if (t) { t.typed = 0; t.t0 = 0; } this.word = null; return !!t; }
     /** Aim at the next target (Tab, or a tap on a foe). */
     aim(o) {
@@ -452,11 +467,12 @@
         this.shift(h, h.vx * dt, h.vy * dt, true); if (Rooms.inHole(this.room, h.x, h.y, 2)) { const p = this.near(h.x, h.y, h.r, true); h.x = p.x; h.y = p.y; } if (l > 0.12 && !(h.aimT > 0 && chant)) { const q = 1 - Math.exp(-dt * 14); h.fx += (mx / Math.max(0.01, hypot(mx, my)) - h.fx) * q; h.fy += (my / Math.max(0.01, hypot(mx, my)) - h.fy) * q; }
       }
       if (this.current) { const c = this.current; c.t -= dt; if (h.dashT <= 0) this.shift(h, c.x * dt, c.y * dt, true); if (c.t <= 0) this.current = null; }
-      if (this.lights && this.darkness > 0.3) { const lit = this.lights.some(q => hypot(q.x - h.x, q.y - h.y) < q.r); this.darkT = (this.darkT || 0) + dt; if (this.darkT > (lit ? 0.8 : 1.3)) { this.darkT = 0; if (lit) this.guard(2, 24); else if (this.word && this.word.typed > 1) { this.word.typed -= 1; this.emit('nibble', { t: this.word }); } } }
+      if (this.lights && this.darkness > 0.3) { const lit = this.lights.some(q => hypot(q.x - h.x, q.y - h.y) < q.r); this.darkT = (this.darkT || 0) + dt; if (this.darkT > (lit ? 0.8 : this.touch ? 2.6 : 1.3)) { this.darkT = 0; if (lit) this.guard(2, 24); else if (this.word && this.word.typed > 1) { this.unspell(this.word, 1, 1); this.emit('nibble', { t: this.word, dark: true }); } } }
       const d = hypot(h.x - ox, h.y - oy); h.travel += d; h.speed = d / dt; h.still = d < 0.4 ? h.still + dt : 0;
       if (this.own('consider') && this.stage === 'fight') { this.starT = (this.starT === undefined ? 3 : this.starT) - dt; if (this.starT <= 0) { this.starT = 6; const f = this.nearest(h.x, h.y); if (f && hypot(f.x - h.x, f.y - h.y) < 620) this.meteor(f.x, f.y, this.val('consider')); } }
     }
     stepFoes(dt) {
+      if (this.lesson > 0) this.lesson -= dt;   // a newcomer's first word is spelled in peace
       const h = this.hero, chillAll = this.chillT > 0 ? 0.65 : 1;
       for (const f of this.foes) {
         if (f.dead) continue; f.t += dt; for (const k of ['flash', 'hurtT', 'stun', 'coldT', 'litT', 'weak', 'vaporT', 'unbreakable', 'roarT', 'invuln', 'doomed', 'slamT']) if (f[k] > 0) f[k] -= dt; if (f.doomed <= 0 && !f.word && !f.wordless && !f.broken && !(f.invuln > 0)) { f.doomed = 0; this.deal(f, this.levelFor(f)); }
@@ -469,7 +485,7 @@
         f.pace = (f.coldT > 0 ? f.cold : 1) * chillAll; if (f.stun > 0 || f.broken > 0) { f.speedNow = 0; continue; } const fdt = dt * f.pace;
         const ox = f.x, oy = f.y; if (f.idle > 0) f.idle -= fdt; if (f.act) f.act.t += fdt;
         if (f.boss && f.ultNext !== undefined && f.ultNext > 0) f.ultNext -= fdt;
-        if (f.task) this.think(f, fdt); else if (f.idle <= 0 && !(f.roarT > 0) && this.stage === 'fight') this.choose(f); if (f.dead) continue;
+        if (f.task) this.think(f, fdt); else if (f.idle <= 0 && !(f.roarT > 0) && this.stage === 'fight' && !(this.lesson > 0)) this.choose(f); if (f.dead) continue;
         if (f.dashing) { const q = f.dashing; q.t -= fdt; const bump = this.shift(f, q.vx * fdt, q.vy * fdt, !f.fly && !q.air, f.r * 0.8); if (q.dmg && !q.done && hypot(h.x - f.x, h.y - f.y) < f.r + h.r + (q.reach || 6)) { if (this.strike(q.dmg, { x: f.x, y: f.y, kind: q.kind || 'body', name: f.name })) q.done = true; } if (q.t <= 0 || (bump && q.wall)) { if (bump && q.wall) { this.emit('thud', { x: f.x, y: f.y, big: true }); if (q.wall !== true) this.stun(f, q.wall); } f.dashing = null; } }
         else if (!f.task || f.act && f.act.walk) this.walk(f, fdt);
         for (const o of this.foes) { if (o === f || o.dead || o.spawn > 0 || o.id < f.id) continue; const dx = f.x - o.x, dy = f.y - o.y, d = hypot(dx, dy) || 1, m = (f.r + o.r) * 0.92; if (d < m) { const s = (m - d) * 0.5, w = f.boss ? 0 : o.boss ? 1 : 0.5; this.shift(f, dx / d * s * w * 2, dy / d * s * w * 2, !f.fly); this.shift(o, -dx / d * s * (1 - w) * 2, -dy / d * s * (1 - w) * 2, !o.fly); } }
@@ -479,19 +495,19 @@
     }
     think(f, dt) {
       f.wait -= dt; let guard = 0;
-      while (f.task && f.wait <= 0 && guard++ < 40) { const r = f.task.next(); if (r.done) { f.task = null; f.act = null; f.idle = Math.max(f.idle || 0, f.rest === undefined ? 0.8 : f.rest); f.rest = undefined; f.lift = 0; break; } f.wait += Math.max(0, Number(r.value) || 0); if (!r.value) break; }
+      while (f.task && f.wait <= 0 && guard++ < 40) { const r = f.task.next(); if (r.done) { f.task = null; f.act = null; f.idle = Math.max(f.idle || 0, (f.rest === undefined ? 0.8 : f.rest) * (f.boss ? 1 + (this.mode.rest - 1) * 0.5 : this.mode.rest)); f.rest = undefined; f.lift = 0; break; } f.wait += Math.max(0, Number(r.value) || 0); if (!r.value) break; }
     }
     /** Deals moves like cards: each comes up once before any repeats, weighted by whether it fits the distance. */
     choose(f) {
       const h = this.hero, d = hypot(h.x - f.x, h.y - f.y), moves = f.def.moves; let best = null, score = -1e9;
       if (f.boss && f.ultNext !== undefined && f.ultNext <= 0 && f.def.ult && f.phase >= (f.def.ultPhase || 1)) { f.ultNext = f.phase === 2 ? 34 : 46; this.begin(f, f.def.ult); return; }
-      const live = this.foes.filter(o => !o.dead && o !== f && o.act && !o.boss).length; if (!f.boss && !f.elite && live >= 2 + Math.floor(this.region / 2) && this.random() < 0.7) { f.idle = this.range(0.25, 0.7); return; }   // only so many attack at once
+      const live = this.foes.filter(o => !o.dead && o !== f && o.act && !o.boss).length; if (!f.boss && !f.elite && live >= this.mode.crowd && (this.mode.crowd < 2 || this.random() < 0.7)) { f.idle = this.range(0.25, 0.7); return; }   // only so many attack at once
       for (const m of moves) { if (m.phase && f.phase < m.phase) continue; if (m.max && d > m.max) continue; if (m.min && d < m.min) continue; if (m.if && !m.if(this, f)) continue; const s = -(f.used[m.id] || 0) * 3 + this.random() * 2 + (m.w || 0); if (s > score) { score = s; best = m; } }
       if (best) this.begin(f, best); else f.idle = 0.2;
     }
     begin(f, m) { f.used[m.id] = (f.used[m.id] || 0) + 1; f.move = m; f.act = null; f.wait = 0; f.task = m.run(this, f); if (f.boss && m.name) this.emit('move', { t: f, name: m.name, ult: !!m.ult }); this.think(f, 0); }
     /** The pose a foe holds while its generator waits. stage: windup, active, recover */
-    act(f, stage, dur, o) { f.act = Object.assign({ stage, t: 0, dur: Math.max(0.05, dur) }, o); if (stage === 'windup') this.emit('windup', { t: f }); if (stage === 'active') this.emit('swing', { t: f }); return dur; }
+    act(f, stage, dur, o) { if (stage === 'windup' && !f.boss) dur *= this.mode.tele; f.act = Object.assign({ stage, t: 0, dur: Math.max(0.05, dur) }, o); if (stage === 'windup') this.emit('windup', { t: f }); if (stage === 'active') this.emit('swing', { t: f }); return dur; }
     aimAt(f, x, y) { const h = this.lure && !f.boss ? this.lure : this.hero, dx = (x === undefined ? h.x : x) - f.x, dy = (y === undefined ? h.y : y) - f.y, l = hypot(dx, dy) || 1; f.face.x = dx / l; f.face.y = dy / l; return Math.atan2(dy, dx); }
     lunge(f, a, dist, t, o) { f.dashing = Object.assign({ vx: Math.cos(a) * dist / t, vy: Math.sin(a) * dist / t, t }, o); f.face.x = Math.cos(a); f.face.y = Math.sin(a); return t; }
     walk(f, dt) {
@@ -585,6 +601,7 @@
   function compose(b, kind) {
     const run = b.run, r = b.region, local = (run.encounter || 0) % 6, list = species(r), out = [], total = Math.round((kind === 'elite' ? 4 : 6) + local * 0.7 + r * 0.9 + (run.encounter === 0 ? -3 : 0)), waves = run.encounter === 0 ? 1 : total > 7 ? 3 : 2;
     const omenHp = run.enemy && run.enemy.omen === 'fortune' ? 1.12 : 1;
+    if (run.encounter === 0 && r === 0 && kind !== 'elite') return [[{ type: 'slime' }, { type: 'slime' }], [{ type: 'slime' }, { type: 'moth' }]];   // the first room only teaches spelling, walking and dashing
     // A room leans on one or two species so it has a character of its own.
     const lead = b.pick(list), second = b.pick(list.filter(x => x !== lead)), third = b.pick(list); let left = total;
     for (let w = 0; w < waves; w++) { const n = w === waves - 1 ? left : Math.max(1, Math.round(total / waves)); left -= n; const wave = []; for (let i = 0; i < n; i++) wave.push({ type: i % 3 === 0 ? lead : i % 3 === 1 ? second : third, omenHp }); out.push(wave); }
@@ -594,7 +611,7 @@
   const TRIALS = {
     nests(b) {
       const spots = [[-360, -120], [360, -60], [0, 220]].map(([x, y]) => b.near(b.room.cx + x, b.room.cy + y, 30, true)); const list = species(b.region);
-      for (const p of spots) b.prop('nest', p.x, p.y, { hp: 2, words: 1, level: 1, r: 26, h: 56, tick(B, n, dt) { n.cd = (n.cd === undefined ? 2.2 : n.cd) - dt; if (n.cd <= 0) { n.cd = 7; if (B.foes.filter(f => !f.dead).length < 6 && B.stage === 'fight') { const q = B.near(n.x + B.range(-50, 50), n.y + 46, 18, true); B.spawn(B.pick(list), q.x, q.y, { hp: 0.62, minion: false }); B.emit('nestSpawn', { x: n.x, y: n.y }); } } } });
+      for (const p of spots) b.prop('nest', p.x, p.y, { hp: 2, words: 1, level: 1, r: 26, h: 56, tick(B, n, dt) { n.cd = (n.cd === undefined ? 2.2 : n.cd) - dt; if (n.cd <= 0) { n.cd = 7 * B.mode.rest; if (B.foes.filter(f => !f.dead).length < (B.region === 0 ? 3 : B.touch ? 4 : 6) && B.stage === 'fight') { const q = B.near(n.x + B.range(-50, 50), n.y + 46, 18, true); B.spawn(B.pick(list), q.x, q.y, { hp: 0.62, minion: false }); B.emit('nestSpawn', { x: n.x, y: n.y }); } } } });
       b.waves = [[{ type: b.pick(list) }, { type: b.pick(list) }]]; b.trialState = { id: 'nests', left: () => b.props.filter(p => p.kindId === 'nest' && !p.dead).length, busy: (B, T) => T.left() > 0, label: (B, T) => '詞巢 ' + T.left() };
     },
     guard(b) {
