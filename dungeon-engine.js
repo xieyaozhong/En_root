@@ -15,18 +15,18 @@
   ];
   var ITEMS = {
     potion: { id: 'potion', name: '苔露藥水', icon: '✚', description: '恢復 38 點生命；任何探索階段皆可使用。', price: 24 },
-    bomb: { id: 'bomb', name: '星火炸彈', icon: '✹', description: '造成 42 點無視護盾的傷害。', price: 30 },
-    hourglass: { id: 'hourglass', name: '凝時沙漏', icon: '⌛', description: '敵方大型招式延後 6 秒；敵人與飛彈減速 6 秒。', price: 22 },
+    bomb: { id: 'bomb', name: '星火炸彈', icon: '✹', description: '在身邊炸開，對附近所有敵人造成大量傷害。', price: 30 },
+    hourglass: { id: 'hourglass', name: '凝時沙漏', icon: '⌛', description: '讓時間停住 3.5 秒，只有你能動。', price: 22 },
     barrier: { id: 'barrier', name: '琥珀護符', icon: '◇', description: '立即獲得 30 點護盾，持續至戰鬥結束。', price: 25 },
     focus: { id: 'focus', name: '靈感墨水', icon: '◆', description: '接下來 3 次咒語傷害增加 12 點。', price: 26 },
-    spellbreaker: { id:'spellbreaker',name:'封咒破針',icon:'✥',description:'打斷 Boss 的吟唱與禁咒，清除其法術攻勢，並創造反擊窗口。每次使用消耗一枚。',price:44 }
+    spellbreaker: { id:'spellbreaker',name:'封咒破針',icon:'✥',description:'打斷首領正在準備的招式，清空場上飛彈，並大幅削減架勢。',price:44 }
   };
   var RELICS = {
     ember: { id: 'ember', name: '餘燼羽毛', icon: '♨', description: '所有咒語傷害增加 4 點。', price: 65 },
-    moss: { id: 'moss', name: '苔心種子', icon: '❧', description: '每次正確施法恢復 2 點生命。', price: 65 },
+    moss: { id: 'moss', name: '苔心種子', icon: '❧', description: '每次正確施法恢復 1 點生命。', price: 65 },
     shell: { id: 'shell', name: '古龍鱗片', icon: '▰', description: '每場戰鬥開始時獲得 18 點護盾。', price: 60 },
     prism: { id: 'prism', name: '詞源稜鏡', icon: '◈', description: '本命咒語額外造成 14 點傷害。', price: 65 },
-    clock: { id: 'clock', name: '靜夜懷錶', icon: '◷', description: '敵方大型招式的準備時間延長 2 秒。', price: 65 },
+    clock: { id: 'clock', name: '靜夜懷錶', icon: '◷', description: '敵人招式的預警時間延長 15%。', price: 65 },
     fang: { id: 'fang', name: '連響獠牙', icon: 'ϟ', description: '連擊達 3 時，咒語額外造成 6 點傷害。', price: 60 },
     purse: { id: 'purse', name: '拾星口袋', icon: '✧', description: '獲得金幣時增加 35%；取得時立刻獲得 20 金幣。', price: 55 },
     phoenix: { id: 'phoenix', name: '不熄燈芯', icon: '☀', description: '每趟遠征一次：受到致命傷時恢復 50 點生命。', price: 75 }
@@ -46,21 +46,21 @@
   // Spatial boons also appear in the existing reward/shop pools. Old turn-based
   // saves retain their original behavior until the arena is lazily created.
   Object.assign(RELICS, {
-    gale: { id: 'gale', name: '迅風羽', icon: '➶', description: '解鎖衝刺；移動速度增加 22%，衝刺冷卻縮短 0.25 秒。', price: 65 },
-    thunderstep: { id: 'thunderstep', name: '雷步印', icon: 'ϟ', description: '解鎖衝刺；衝刺結束時對 100 步內的敵人各造成 10 點穿透傷害。', price: 70 },
-    chronolens: { id: 'chronolens', name: '凝時透鏡', icon: '◷', description: '解鎖詠唱慢時：詠唱時消耗專注，放慢敵人與飛彈；停止詠唱恢復專注。三重封咒倒數不受影響。', price: 70 },
+    gale: { id: 'gale', name: '迅風羽', icon: '➶', description: '衝刺多一次；移動速度增加 12%，衝刺冷卻縮短 0.24 秒。', price: 65 },
+    thunderstep: { id: 'thunderstep', name: '雷步印', icon: 'ϟ', description: '衝刺結束時放出雷環，傷害 105 步內的所有敵人。', price: 70 },
+    chronolens: { id: 'chronolens', name: '凝時透鏡', icon: '◷', description: '極限閃避的慢動作再延長 0.35 秒。', price: 70 },
     bloodsigil: { id: 'bloodsigil', name: '詛咒・咒血棘冠', icon: '♜', cursed: true, description: '所有咒語基礎傷害 +10，但治癒、藥水與休息恢復量減半（復活除外）。營火可付費解除。', price: 45 },
     hollowcoin: { id: 'hollowcoin', name: '詛咒・空鐘契幣', icon: '◉', cursed: true, description: '獲得金幣 +70%，但受到的傷害 +25%（護盾也承受加成）。營火可付費解除。', price: 35 },
     fracture: { id: 'fracture', name: '詛咒・裂魂星核', icon: '✷', cursed: true, description: '本命咒語基礎傷害 +26，取得時生命上限 -24。營火解除時恢復上限，不補回生命。', price: 45 },
-    starlace: { id: 'starlace', name: '連星線', icon: '✧', description: '施法命中後，對目標 180 步內的另一名敵人追加 8 點穿透傷害。', price: 70 },
+    starlace: { id: 'starlace', name: '連星線', icon: '✧', description: '咒語命中後，連向目標附近的另一名敵人，追加傷害。', price: 70 },
     frostglass: { id: 'frostglass', name: '霜時石', icon: '❄', description: '每次正確施法後，敵人與飛彈減速 35%，持續 2 秒。', price: 70 }
   });
   // Challenge trophies are earned from their owner, never from a normal loot roll.
   Object.assign(RELICS, {
     goldseal: { id: 'goldseal', name: '契金王印', icon: '¤', description: '獲得的金幣增加 25%，可與拾星口袋疊加。', special: true },
-    dewheart: { id: 'dewheart', name: '千露之心', icon: '❦', description: '每次正確施法恢復 3 點生命，可與苔心種子疊加。', special: true },
+    dewheart: { id: 'dewheart', name: '千露之心', icon: '❦', description: '每次正確施法恢復 1.5 點生命，可與苔心種子疊加。', special: true },
     forgecore: { id: 'forgecore', name: '不滅爐心', icon: '♨', description: '所有咒語傷害增加 7 點。', special: true },
-    wayfinder: { id: 'wayfinder', name: '活頁星圖', icon: '✥', description: '每次迅捷施法獲得 5 點護盾，護盾上限為 90。', special: true },
+    wayfinder: { id: 'wayfinder', name: '活頁星圖', icon: '✥', description: '每次完美詠唱獲得 3 點護盾，護盾上限為 60。', special: true },
     ferrypass: { id: 'ferrypass', name: '歸航燈票', icon: '☽', description: '每趟遠征一次：受到致命傷時恢復 70 點生命，並獲得 20 點護盾。', special: true },
     lanternwake: { id: 'lanternwake', name: '不眠星燈', icon: '✺', description: '每場戰鬥開始時獲得 12 點護盾，可與古龍鱗片疊加。', special: true },
     echoquill: { id: 'echoquill', name: '複音羽筆', icon: '♫', description: '本命咒語的基礎傷害增加 8 點。', special: true },
@@ -103,7 +103,7 @@
       patterns: ['摺界斬', '千刃列陣'] }
   });
   Object.assign(RELICS, {
-    moonbrooch: { id: 'moonbrooch', name: '露米娜的月紋別針', icon: '✧', description: '每場戰鬥開始時獲得 10 點護盾；每次迅捷施法恢復 1 點生命。', special: true },
+    moonbrooch: { id: 'moonbrooch', name: '露米娜的月紋別針', icon: '✧', description: '每場戰鬥開始時獲得 10 點護盾；每兩次完美詠唱恢復 1 點生命。', special: true },
     starpromise: { id: 'starpromise', name: '雙星之約', icon: '✧', description: '完成星光之約的紀念；本命咒語額外造成 10 點傷害。', special: true }
   });
   NPCS.lumina = { id: 'lumina', name: '星露法師・露米娜', title: '24 歲・觀星研究員', age: 24, sprite: 'lumina', color: '#efb2e3', icon: '✧', companionRole: 'starmage',
@@ -366,6 +366,8 @@
     if (id === 'fracture') { var loss = Math.min(24, s.player.maxHp - 1); s.fractureHpCost = loss; s.player.maxHp -= loss; s.player.hp = Math.min(s.player.hp, s.player.maxHp); }
     return true;
   }
+  /** Level of a star the run started with (dungeon-chart.js). */
+  function chart(s, id) { return s && s.metaApplied && Number(s.metaApplied[id]) || 0; }
   function hitPlayer(s, damage) {
     damage = Math.round(damage * (has(s, 'hollowcoin') ? 1.25 : 1));
     var blocked = Math.min(s.player.shield, damage);
@@ -379,6 +381,9 @@
       } else if (has(s, 'ferrypass') && !s.ferryPassUsed) {
         s.ferryPassUsed = true; s.player.hp = Math.min(70, s.player.maxHp); s.player.shield += 20;
         event(s, 'revive', '歸航燈票燃起！船夫送你回到此岸，恢復 70 點生命並獲得 20 點護盾。');
+      } else if (chart(s, 'breath') && !s.breathUsed) {
+        s.breathUsed = true; var back = Math.max(1, Math.round(s.player.maxHp * [0, 0.35, 0.6][Math.min(2, chart(s, 'breath'))])); s.player.hp = back;
+        event(s, 'revive', '第二盞燈亮了！恢復 ' + back + ' 點生命。');
       } else {
         s.status = 'lost'; s.player.hp = 0;
         event(s, 'lost', '你的燈火暫時熄滅了。帶著學會的咒語，再次出發吧。');
@@ -566,7 +571,7 @@
     else if (route.type === 'treasure') {
       var amount = coins(s, 24 + s.region * 9);
       var gift = awardGift(s, true);
-      makeRewards(s, true); event(s, 'treasure', '寶匣裡有 ' + amount + ' 金幣。再選擇一份寶藏帶走。' + (gift ? '另找到' + Story.GIFTS[gift].name + '。' : ''), { gift: gift });
+      makeRewards(s, true); if (s.path === 2) offerRewards(s, { kind: 'relic', luck: 0 }); event(s, 'treasure', '寶匣裡有 ' + amount + ' 金幣。再選擇一份寶藏帶走。' + (gift ? '另找到' + Story.GIFTS[gift].name + '。' : ''), { gift: gift });
     } else if (route.type === 'event') {
       enterEvent(s);
     } else if (route.type === 'camp') {
@@ -721,18 +726,22 @@
     }
     s.completedNodes = s.encounter + 1; s.encounter += 1;
     s.rewards = []; s.shop = []; s.npc = null;
-    buildRoutes(s);
+    buildRoutes(s); if (s.path === 2) openDoors(s);
   }
   function chooseReward(s, id) {
     if (s.status !== 'reward') return fail('現在沒有可選擇的戰利品。');
     var reward = s.rewards.find(function (r) { return r.id === id; });
     if (!reward) return fail('找不到這份戰利品。');
-    if (reward.kind === 'relic') addRelic(s, reward.relicId);
+    if (reward.choice) { if (!boons().take(s, reward.choice)) return fail('這份祝福已經拿不到了。'); }
+    else if (reward.kind === 'gold') coins(s, reward.amount);
+    else if (reward.id === 'supplies2') addItem(s, 'potion', 2);
+    else if (reward.kind === 'relic') addRelic(s, reward.relicId);
     else if (reward.kind === 'item') addItem(s, reward.itemId, 2);
     else if (reward.id === 'vigor') { s.player.maxHp += 14; heal(s, 28); }
     else if (reward.id === 'power') s.player.power += 3;
     else if (reward.id === 'supplies') { addItem(s, 'potion'); coins(s, 22); }
-    nextEncounter(s); event(s, 'reward', '獲得' + reward.name + '。下一段路正在等待。');
+    if (s.path === 2 && s.rewardDoor && s.rewardDoor.then) { offerRewards(s, s.rewardDoor.then, (s.rewardSalt || 0) + 31); s.rewardRolls = 0; event(s, 'reward', '獲得' + reward.name + '。'); return done('獲得' + reward.name + '。', { more: true }); }
+    s.rewardDoor = null; nextEncounter(s); event(s, 'reward', '獲得' + reward.name + '。下一段路正在等待。');
     return done('獲得' + reward.name + '。');
   }
   function chooseCamp(s, choice) {
@@ -759,6 +768,7 @@
     if (available.length) {
       var id = pick(s, available); s.shop.push(Object.assign({}, RELICS[id], { id: 'buy-' + id, relicId: id, kind: 'relic', sold: false }));
     }
+    if (s.path === 2 && (s.boons || []).length) s.shop.push({ id: 'buy-crystal', kind: 'crystal', name: '詞源水晶', icon: '◆', description: '隨機讓一個祝福升一級。', price: 46 + s.region * 8, sold: false });
   }
   function getNpc(s) {
     if (!s || (s.status !== 'shop' && s.status !== 'npc')) return null;
@@ -886,7 +896,7 @@
     if (!offer || offer.sold) return fail('這件商品已售完。');
     if (s.player.gold < offer.price) return fail('金幣不足。');
     s.player.gold -= offer.price; offer.sold = true;
-    if (offer.kind === 'relic') addRelic(s, offer.relicId); else addItem(s, offer.itemId);
+    if (offer.kind === 'relic') addRelic(s, offer.relicId); else if (offer.kind === 'crystal') { var grown = boons().crystals(s, function () { return random(s); })[0]; if (grown) { boons().take(s, grown); offer.name = '詞源水晶（' + boons().BOONS[grown.id].zh + ' 升級）'; } } else addItem(s, offer.itemId);
     event(s, 'purchase', '購買' + offer.name + '，花費 ' + offer.price + ' 金幣。');
     return done('已購買' + offer.name + '。');
   }
@@ -937,6 +947,100 @@
   function healPlayer(s, amount) {
     return s.status === 'combat' && Number.isFinite(Number(amount)) ? heal(s, Math.max(0, Math.round(Number(amount)))) : 0;
   }
+  /* ---------------------------------------------------------------- *
+   * Expedition rules (path 2): every fight door shows its reward, and rewards are blessings of the word roots.
+   * Saves made before this carry no `path`; adopt() brings them over without touching what they already hold.
+   * ---------------------------------------------------------------- */
+  function boons() { return root.DungeonBoons || (typeof require === 'function' ? require('./dungeon-boons.js') : null); }
+  var DOORS = {
+    boon: { name: '字根祝福', icon: '✦', text: '三選一，改變你的咒語、衝刺、符文技或奧義。' },
+    crystal: { name: '詞源水晶', icon: '◆', text: '讓一個已有的祝福升一級。' },
+    forge: { name: '法杖改造', icon: '⚒', text: '替法杖換上一種新的施法方式。' },
+    relic: { name: '遺物', icon: '❖', text: '三件遺物，帶走一件。' },
+    vigor: { name: '生命之露', icon: '♥', text: '提高生命上限並恢復生命。' },
+    gold: { name: '金幣', icon: '●', text: '一大袋金幣，可在旅商那裡花用。' }
+  };
+  function rollDoor(s, stream, used, type) {
+    var B = boons(), owned = (s.boons || []).length, patrons = Object.keys(B.PATRONS).filter(function (id) { return !used[id]; });
+    var early = s.encounter < 3 || owned < 2, bag = [];
+    function add(kind, weight) { if (!used[kind] || kind === 'boon') for (var i = 0; i < weight; i++) bag.push(kind); }
+    add('boon', early ? 16 : 9);
+    if (type !== 'elite' && !early) { add('vigor', 2); add('gold', 1); }
+    if (!early) { add('crystal', owned > 2 ? 4 : 2); add('relic', type === 'elite' ? 5 : 2); if ((s.mods || []).length < 5) add('forge', 3); }
+    var kind = pick(stream, bag), door = { kind: kind, luck: type === 'elite' ? 1 : 0 };
+    // A build needs repeat visits: patrons already with you call a little more often.
+    if (kind === 'boon') { var known = patrons.filter(function (id) { return B.patronsOf(s).has(id); }); door.patron = known.length && random(stream) < 0.45 ? pick(stream, known) : pick(stream, patrons); used[door.patron] = true; }
+    used[kind] = true; return door;
+  }
+  function openDoors(s) {
+    if (s.status !== 'route') return s;
+    var stream = { rng: hash(String(s.seed) + ':doors:' + s.encounter) }, used = {};
+    // Two fights are worth comparing; make room for a second when only one is on offer.
+    var fights = s.routes.filter(function (r) { return r.type === 'battle' || r.type === 'elite'; });
+    if (s.routes.length === 3 && fights.length === 1 && s.routes[1].type !== 'npc' && s.routes[1].type !== 'camp' && random(stream) < 0.6) {
+      s.routes[1] = Object.assign({}, s.routes[0], { id: 'battle-2', name: '岔路' });
+    }
+    s.routes.forEach(function (r) {
+      if (r.type === 'boss') { r.reward = r.reward || { kind: 'relic', luck: 1, then: { kind: 'boon', luck: 1.6, patron: pick(stream, Object.keys(boons().PATRONS)) } }; return; }
+      if ((r.type === 'battle' || r.type === 'elite') && !r.reward) r.reward = rollDoor(s, stream, used, r.type);
+    });
+    return s;
+  }
+  /** Fills s.rewards with the three cards the cleared room promised. */
+  function offerRewards(s, door, salt) {
+    var B = boons(), stream = { rng: hash(String(s.seed) + ':offer:' + s.encounter + ':' + (s.bondQuest && s.bondQuest.active ? 'bond' + s.bondQuest.step : '') + ':' + (salt || 0)) }, roll = function () { return random(stream); };
+    door = Object.assign({}, door || { kind: 'boon' }); if (door.kind === 'boon' && !B.PATRONS[door.patron]) door.patron = pick(stream, Object.keys(B.PATRONS));
+    if (door.kind === 'crystal' && !(s.boons || []).length) door = { kind: 'boon', patron: pick(stream, Object.keys(B.PATRONS)), then: door.then };
+    var list = [], wrap = function (c) { return { id: c.kind + '-' + c.id, kind: c.kind, choice: c, name: c.kind === 'mod' ? B.MODS[c.id].name : B.BOONS[c.id].zh }; };
+    if (door.kind === 'boon') list = B.offer(s, door.patron, roll, (door.luck || 0) + chart(s, 'favor') * 0.3125).map(wrap);
+    else if (door.kind === 'crystal') list = B.crystals(s, roll).map(wrap);
+    else if (door.kind === 'forge') list = B.forge(s, roll).map(wrap);
+    else if (door.kind === 'relic') {
+      var open = shuffle(stream, Object.keys(RELICS).filter(function (id) { return !RELICS[id].special && !has(s, id); })), curse = 0;
+      open = open.filter(function (id) { return !RELICS[id].cursed || (curse++ < 1 && roll() < 0.5); });
+      list = open.slice(0, 3).map(function (id) { return Object.assign({}, RELICS[id], { id: 'relic-' + id, kind: 'relic', relicId: id }); });
+    } else if (door.kind === 'vigor') {
+      list = [{ id: 'vigor', kind: 'upgrade', name: '生命結晶', icon: '♥', description: '生命上限增加 14，並恢復 28 點生命。' }, { id: 'supplies2', kind: 'supply', name: '苔露藥水 × 2', icon: '✚', description: '獲得 2 瓶苔露藥水。' }, { id: 'power', kind: 'upgrade', name: '刻印殘頁', icon: '✦', description: '本趟所有咒語威力永久增加 3。' }];
+    } else list = [{ id: 'gold', kind: 'gold', name: '金幣', icon: '●', amount: 62 + s.region * 22, description: '獲得 ' + (62 + s.region * 22) + ' 枚金幣。' }];
+    if (!list.length) list = [{ id: 'gold', kind: 'gold', name: '金幣', icon: '●', amount: 70 + s.region * 20, description: '獲得 ' + (70 + s.region * 20) + ' 枚金幣。' }];
+    s.rewards = list; s.rewardDoor = door; s.rewardSalt = salt || 0; return list;
+  }
+  /** The arena reports a victory; loot and the promised cards follow. */
+  function finishBattle(s, bonus) {
+    if (s.status !== 'combat' || !s.enemy) return fail('目前沒有進行中的戰鬥。');
+    var door = s.currentRoute && s.currentRoute.reward; s.enemy.hp = 0; s.arena = { killsSynced: 1 }; winEncounter(s); s.arena = null;
+    if (bonus > 0) coins(s, bonus);
+    if (s.status !== 'won' && chart(s, 'moss')) s.player.hp = Math.min(s.player.maxHp, s.player.hp + chart(s, 'moss') * 2);
+    if (s.status === 'reward') { s.rewardRolls = 0; offerRewards(s, door); }
+    return done(s.lastEvent.message, s.lastEvent);
+  }
+  /** The star chart's free throws come first; after that each look at new cards costs more than the last. */
+  function rerollCost(s) { return (s.diceUsed || 0) < chart(s, 'dice') ? 0 : 18 + (s.rewardRolls || 0) * 18; }
+  function rerollReward(s) {
+    if (s.status !== 'reward' || !s.rewardDoor || s.rewardDoor.kind === 'gold' || s.rewardDoor.kind === 'vigor') return fail('這份獎勵不能重新抽選。');
+    var cost = rerollCost(s); if (s.player.gold < cost) return fail('重新抽選需要 ' + cost + ' 金幣。');
+    s.player.gold -= cost; if (cost) s.rewardRolls = (s.rewardRolls || 0) + 1; else s.diceUsed = (s.diceUsed || 0) + 1; offerRewards(s, s.rewardDoor, (s.rewardSalt || 0) + 7); return done('重新抽選了三張牌。');
+  }
+  function skipReward(s) {
+    if (s.status !== 'reward') return fail('現在沒有可選擇的戰利品。');
+    var amount = coins(s, 16 + s.region * 5), then = s.rewardDoor && s.rewardDoor.then;
+    if (then) { offerRewards(s, then, (s.rewardSalt || 0) + 31); s.rewardRolls = 0; } else { s.rewardDoor = null; nextEncounter(s); }
+    event(s, 'reward', '留下戰利品，換得 ' + amount + ' 金幣。'); return done('換得 ' + amount + ' 金幣。');
+  }
+  function spendItem(s, id) {
+    var item = s.inventory.find(function (i) { return i.id === id; }); if (!item || item.count <= 0) return fail('背包裡沒有這件道具。');
+    if (id === 'potion') return useItem(s, 'potion');
+    if (s.status !== 'combat') return fail('這件道具只能在戰鬥中使用。');
+    if (id === 'barrier' && s.player.shield >= 90) return fail('護盾已達上限。');
+    item.count -= 1; s.stats.itemsUsed += 1; if (id === 'focus') s.player.focus += 3; event(s, 'item', '使用了' + item.name + '。', { itemId: id }); return done('使用了' + item.name + '。');
+  }
+  function startExpedition(card, practice, seed, profile) { var s = createRun(card, practice, seed, profile); return adopt(s); }
+  function adopt(s) {
+    if (!s) return s; var B = boons(); B.normalize(s); normalizeCompanions(s); s.arena = null; s.exploration = null;
+    if (s.enemy && s.status === 'combat') { s.enemy.hp = s.enemy.maxHp; s.enemy.phase = 1; }
+    if (s.status === 'reward' && (!Array.isArray(s.rewards) || !s.rewards.length)) offerRewards(s, s.currentRoute && s.currentRoute.reward);
+    s.path = 2; return openDoors(s);
+  }
   function resolveArenaIntent(s) {
     if (s.status !== 'combat') return null;
     var e = s.enemy, intent = copy(e.intent);
@@ -953,5 +1057,6 @@
     getNodesPerRegion: getNodesPerRegion, getRegionCount: getRegionCount, getCampaignLength: getCampaignLength,
     getBossId: getBossId, getFloorPlan: getFloorPlan, BOSSES: BOSS, BOSS_POOLS: BOSS_POOLS, OMENS: OMENS,
     getEncounterEvent: getEncounterEvent, chooseEvent: chooseEvent, EVENTS: EVENTS,
+    startExpedition: startExpedition, adopt: adopt, openDoors: openDoors, offerRewards: offerRewards, finishBattle: finishBattle, rerollCost: rerollCost, rerollReward: rerollReward, skipReward: skipReward, spendItem: spendItem, DOORS: DOORS,
     ITEMS: ITEMS, RELICS: RELICS, REGIONS: REGIONS, NPCS: NPCS };
 });

@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const icons = require('../dungeon-icons.js');
 
-const expected = ['attack', 'heal', 'shield', 'signature', 'battle', 'elite', 'boss', 'treasure', 'camp', 'shop', 'dash', 'focus', 'gold', 'combo', 'help', 'expand', 'pause', 'close', 'music', 'route', 'event', 'bag', 'relic', 'spell', 'companion', 'fire', 'ice', 'lightning', 'wind', 'hex', 'home', 'play', 'potion', 'bomb', 'hourglass', 'ink'];
-assert.deepEqual(icons.names, expected);
+const expected = icons.names; assert.ok(expected.length >= 50); assert.equal(new Set(expected).size, expected.length);
+// Every icon the game asks for by name exists; a missing one would silently show the fallback.
+const used = new Set(); for (const file of ['dungeon-play.js']) for (const [, name] of fs.readFileSync(path.join(__dirname, '..', file), 'utf8').matchAll(/\bicon\('([a-z-]+)'/g)) used.add(name); for (const p of Object.values(require('../dungeon-boons.js').PATRONS)) used.add(p.icon); for (const name of used) assert.ok(expected.includes(name), 'icon ' + name + ' is drawn'); assert.ok(used.size > 15);
 assert.ok(Object.isFrozen(icons));
 assert.ok(Object.isFrozen(icons.names));
 
@@ -35,4 +36,4 @@ for (const file of ['crest.svg', 'favicon.svg']) {
   assert.ok(svg.includes('xmlns="http://www.w3.org/2000/svg"'));
   assert.ok(!/href|<script|<foreignObject|<image/.test(svg), `${file} must render offline without external assets`);
 }
-console.log('DungeonIcons: 35 original glyphs, safe interpolation, and standalone crest assets passed.');
+console.log(`DungeonIcons: ${expected.length} original glyphs, safe interpolation, and standalone crest assets passed.`);

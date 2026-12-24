@@ -44,6 +44,23 @@
     potion: '<path d="M9 2h6v5l5 7v5l-3 3H7l-3-3v-5l5-7V2ZM8 2h8M9 6h6M5 14h14"/><path d="M9 18h6M12 15v6"/>',
     bomb: '<path d="m14 6 3 3v3l3 3v4l-3 3H7l-4-4v-7l4-4h5l2-1ZM13 6l3-3h3V1M19 6l2 2M21 3h1M7 11v4"/>',
     hourglass: '<path d="M5 2h14M5 22h14M7 2v6l5 4-5 4v6M17 2v6l-5 4 5 4v6M7 6h10M8 19l4-4 4 4"/>',
+    // --- the eight roots
+    wave: '<path d="M2 9c3-5 6-5 9 0s6 5 11-1M2 16c3-5 6-5 9 0s6 5 11-1"/><path d="M15 5l4-3 1 4"/>',
+    light: '<path d="m12 6 6 6-6 6-6-6 6-6Z"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M20 4l-2 2M4 20l2-2"/>',
+    shadow: '<path d="M16 2A10 10 0 1 0 22 16 9 9 0 0 1 16 2Z"/><path d="m16 8 2 2-2 2-2-2 2-2Z"/>',
+    star: '<path d="m12 1 3 8 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1 3-8Z"/>',
+    time: '<path d="m12 2 7 3 3 7-3 7-7 3-7-3-3-7 3-7 7-3Z"/><path d="M12 6v6l5 3M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+    earth: '<path d="m2 20 6-12 4 6 3-5 7 11H2Z"/><path d="m8 8 1 6-3 6M15 9l-1 6 3 5"/>',
+    voice: '<path d="M3 9v6l4 1 6 5V3L7 8 3 9Z"/><path d="M16 8l2 4-2 4M19 5l3 7-3 7"/>',
+    heart: '<path d="M12 21 3 12 2 7l3-4h4l3 3 3-3h4l3 4-1 5-9 9Z"/>',
+    crystal: '<path d="m12 1 7 7-7 15L5 8l7-7ZM5 8h14M12 1l-3 7 3 15 3-15-3-7Z"/>',
+    forge: '<path d="M3 5h13l5 3-5 3H3V5ZM8 11v10h4V11"/><path d="M2 3v10"/>',
+    dice: '<path d="M4 4h16v16H4V4Z"/><path d="M8 8h.1M16 8h.1M12 12h.1M8 16h.1M16 16h.1"/>',
+    skull: '<path d="M12 2 5 5 3 11l3 4v4h12v-4l3-4-2-6-7-3Z"/><path d="m7 10 3 1-1 3-3-1 1-3ZM17 10l-3 1 1 3 3-1-1-3ZM10 19v3M14 19v3"/>',
+    door: '<path d="M5 22V9l3-5 4-2 4 2 3 5v13M2 22h20"/><path d="m12 9 2 3-2 3-2-3 2-3Z"/>',
+    talk: '<path d="M3 4h18v12h-9l-5 5v-5H3V4Z"/><path d="M8 10h.1M12 10h.1M16 10h.1"/>',
+    trophy: '<path d="M7 3h10v7l-5 5-5-5V3ZM7 5H3v3l4 3M17 5h4v3l-4 3M12 15v4M7 21h10"/>',
+    settings: '<path d="M4 6h16M4 12h16M4 18h16"/><path d="m8 4 2 2-2 2-2-2 2-2ZM16 10l2 2-2 2-2-2 2-2ZM10 16l2 2-2 2-2-2 2-2Z"/>',
     ink: '<path d="M4 10h10v3l2 3v6H2v-6l2-3v-3ZM4 14h10M7 18h4M11 9 20 1l2 4-8 10M17 4l3 3"/>'
   });
   var names = Object.freeze(Object.keys(shapes));
@@ -56,5 +73,14 @@
     return '<svg class="dungeon-icon' + (extra ? ' ' + extra : '') + '" data-icon="' + key + '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" stroke-linejoin="bevel" aria-hidden="true" focusable="false">' + shapes[key] + '</svg>';
   }
 
-  return Object.freeze({ icon: icon, names: names });
+  // The same glyphs for the canvas.
+  var paths = {};
+  function draw(c, name, x, y, r, color) {
+    if (typeof Path2D === 'undefined' || !shapes[name]) return false;
+    var list = paths[name] || (paths[name] = (shapes[name].match(/ d="[^"]+"/g) || []).map(function (d) { return new Path2D(d.slice(4, -1)); }));
+    c.save(); c.translate(x, y); c.scale(r / 12, r / 12); c.translate(-12, -12); c.lineCap = 'square'; c.lineJoin = 'bevel';
+    c.lineWidth = 5; c.strokeStyle = 'rgba(10,8,24,.75)'; list.forEach(function (p) { c.stroke(p); }); c.lineWidth = 1.9; c.strokeStyle = '#fffdf4'; c.fillStyle = color || '#ffe9a6';
+    c.globalAlpha *= 0.38; list.forEach(function (p) { c.fill(p); }); c.globalAlpha /= 0.38; list.forEach(function (p) { c.stroke(p); }); c.restore(); return true;
+  }
+  return Object.freeze({ icon: icon, names: names, draw: draw });
 });

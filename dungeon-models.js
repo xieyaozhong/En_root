@@ -2,7 +2,7 @@
  *
  * Plays the sprite atlases baked by tools/forge (a signed-distance-field modeller that renders
  * every hero, creature, guardian, traveller, prop and room as 2x pixel art). Visual only: it reads
- * the pose produced by DungeonArenaRenderer.actorPose and never touches combat, collision or saves.
+ * the pose that dungeon-scene.js hands it and never touches combat, collision or saves.
  *
  * Atlas data lives in dungeon-models-data.js:
  *   actors[id]  {w,h,yaw:[deg…],clips:{name:{yawIndex:[[x,y,w,h,ox,oy,tipX,tipY]…]}},top}
@@ -69,13 +69,12 @@
     img.src = BASE + key + '.webp?v=' + DATA.v;
     return e;
   }
+  const weight = e => (e.image ? (e.image.naturalWidth || e.image.width || 0) * (e.image.naturalHeight || e.image.height || 0) * 4 / 1e6 : 0);
+  const small = () => !!(root && root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+  /** Decoded pictures are large (a room is 29 MB). Keep the last few rooms and let the rest go, sooner on phones. */
   function trim() {
-    // Decoded atlases are large; keep what the last few rooms used and drop the rest.
-    const low = typeof document !== 'undefined' && document.body && document.body.dataset && document.body.dataset.quality === 'low';
-    const limit = low ? 9 : 16, ready = [...store.values()].filter(e => e.state === 'ready' && !KEEP.has(e.key));
-    if (ready.length <= limit) return;
-    ready.sort((a, b) => a.used - b.used);
-    for (const e of ready.slice(0, ready.length - limit)) { if (tick - e.used < 600) continue; e.image = null; e.state = 'idle'; e.tries = 0; }
+    const ready = [...store.values()].filter(e => e.state === 'ready'), budget = small() ? 230 : 460; let sum = ready.reduce((n, e) => n + weight(e), 0); if (sum <= budget) return;
+    for (const e of ready.filter(q => !KEEP.has(q.key) && tick - q.used >= 600).sort((x, y) => x.used - y.used)) { if (sum <= budget) break; sum -= weight(e); e.image = null; e.state = 'idle'; e.tries = 0; }
   }
   const image = key => { const e = entry(key); if (e.state === 'idle') load(key); return e.state === 'ready' ? e.image : null; };
   function status(key) { const e = store.get(key); return e ? e.state : 'idle'; }
@@ -85,7 +84,7 @@
       if (e.state === 'ready' || e.state === 'error' || !canLoad()) done(e.state === 'ready'); else e.waiting.push(done);
     })));
   }
-  function preload(keys) { for (const key of keys) if (key && (DATA.actors[key] || DATA.props[key] || DATA.rooms[key] !== undefined || /^front-/.test(key))) load(key); }
+  function preload(keys) { for (const key of keys) if (key && (DATA.actors[key] || DATA.props[key] || DATA.rooms[key] !== undefined)) load(key); }
 
   /* ---------------------------------------------------------------- *
    * Pose -> frame. Pure apart from the small `anim` memory it is given.
@@ -319,14 +318,6 @@
     if (p && p.complete && p.naturalWidth) { c.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in c) c.imageSmoothingQuality = 'high'; c.drawImage(p, 0, 0, w, h); }
     return 'pending';
   }
-  function foreground(c, region) {
-    if (!enabled) return false;
-    const def = DATA.props['front-' + region]; if (!def) return false;
-    const img = image('front-' + region); if (!img) return false;
-    const s = c.imageSmoothingEnabled; crisp(c, outputScale(c));
-    c.drawImage(img, def.x / 2, def.y / 2, def.w / 2, def.h / 2); c.imageSmoothingEnabled = s; return true;
-  }
-
   /* ---------------------------------------------------------------- *
    * Portraits for the DOM (party strip, codex, dialogue, banners)
    * ---------------------------------------------------------------- */
@@ -343,34 +334,12 @@
   }
   const hasPortrait = name => !!DATA.portraits && DATA.portraits.ids.includes(String(name || '').replace(/^npc-/, ''));
 
-  /* ---------------------------------------------------------------- *
-   * What to fetch for a run: this room now, the rest of the region quietly
-   * ---------------------------------------------------------------- */
-  const REGION_FOES = [['slime', 'moth', 'mushroom'], ['wisp', 'knight', 'eye'], ['shade', 'golem', 'raven'], ['stardust', 'starling', 'astrolabe']];
-  let planned = '';
-  function plan(run) {
-    if (!enabled || !run || !canLoad()) return;
-    const region = clamp(Math.floor(num(run.region)), 0, 3), enemy = run.enemy || {}, boss = enemy.kind === 'boss';
-    const key = [region, run.status, enemy.id, (run.companions || []).map(c => c && c.id).join()].join('|');
-    if (key === planned) return; planned = key;
-    const now = ['player', 'props-common', 'props-' + region, 'region-' + region, 'front-' + region], later = [];
-    for (const c of run.companions || []) if (c) now.push(resolve(c.id, false));
-    const foe = resolve(enemy.npcId || enemy.sprite || enemy.id, boss);
-    if (foe && run.status === 'combat') now.push(foe);
-    if (boss && run.status === 'combat') now.push('arena-' + String(enemy.npcId || enemy.id), 'props-covers');
-    later.push(...REGION_FOES[region]);
-    if (foe) later.push(foe);
-    preload(now);
-    const rest = () => preload(later.filter(k => !now.includes(k)));
-    if (root && typeof root.requestIdleCallback === 'function') root.requestIdleCallback(rest, { timeout: 1800 }); else setTimeout(rest, 500);
-  }
-
   const PREF = 'dungeon_hd_models';
   try { if (root && root.localStorage && root.localStorage.getItem(PREF) === 'off') enabled = false; } catch (e) {}
   function setEnabled(on) { enabled = !!on; try { if (on) root.localStorage.removeItem(PREF); else root.localStorage.setItem(PREF, 'off'); } catch (e) {} return enabled; }
 
   return Object.freeze({
-    data: DATA, resolve, select, draw, snapshot, drawSnapshot, tip, top, prop, backdrop, foreground, plan, preload, whenReady, status,
+    data: DATA, resolve, select, draw, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
     portraitStyle, drawPortrait, hasPortrait, setEnabled,
     supports: (name, boss) => { const id = resolve(name, boss); return enabled && !!(id && DATA.actors[id]); },
     flying: name => FLYERS.has(String(name)) || FLYERS.has('boss-' + name),

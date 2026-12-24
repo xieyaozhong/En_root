@@ -37,3 +37,10 @@ Traditional Chinese root glosses combine locally curated root explanations, exam
 ## Word Relic card notes
 
 Word Relic card stories are short educational etymology summaries written for this project. They are intended as memory aids, not as a substitute for a historical dictionary. Where a popular etymology is disputed, the card text avoids presenting the folklore as established fact.
+
+## Fonts
+
+Word Relic bundles Latin subsets of two typefaces, each under the SIL Open Font License 1.1 (license texts in `assets/dungeon/fonts`):
+
+- Cinzel — Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+- JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)

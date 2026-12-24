@@ -4,6 +4,7 @@
 #include "parts.h"
 #include "hero.h"
 #include "npc.h"
+#include "patron.h"
 #include "boss.h"
 #include "boss2.h"
 #include "enemy.h"

@@ -2,6 +2,7 @@ static int curBoss=0;
 static void build(const char*id,int clip,float t){reset();GR=ident();GT=v3(0,0,0);Pose o;
   #define HUM(name,style,call) if(!strcmp(id,name)){humanPose(clip,t,style,1,&o);call;return;}
   HUM("player",S_STAFF,hero(&o,0)) HUM("lumina",S_STAFF,hero(&o,1))
+  HUM("p-ignis",S_SPELL,pignis(&o)) HUM("p-unda",S_SPELL,punda(&o)) HUM("p-lumen",S_SPELL,plumen(&o)) HUM("p-umbra",S_SPELL,pumbra(&o)) HUM("p-astra",S_SPELL,pastra(&o)) HUM("p-tempus",S_SPELL,ptempus(&o)) HUM("p-terra",S_SPELL,pterra(&o)) HUM("p-vox",S_SPELL,pvox(&o))
   HUM("merchant",S_SPELL,merchant(&o,curBoss)) HUM("healer",S_SPELL,healer(&o,curBoss)) HUM("smith",S_OVER,smith(&o,curBoss)) HUM("cartographer",S_SPELL,cartographer(&o,curBoss))
   HUM("ferryman",S_SPELL,ferryman(&o,curBoss)) HUM("lantern",S_SPELL,lantern(&o,curBoss)) HUM("echo",S_SPELL,echo(&o,curBoss)) HUM("sentinel",S_THRUST,sentinel(&o,curBoss))
   HUM("thorn",S_CLAW,(o.pole[0]=v3(-1,-.2f,-.3f),o.pole[1]=v3(1,-.2f,-.3f),clip==C_IDLE||clip==C_WALK?(o.hand[0]=add(o.hand[0],v3(-14,-12,4)),o.hand[1]=add(o.hand[1],v3(10,-17,-2)),0):(o.hand[0]=had(o.hand[0],v3(1.7f,1.3f,1.5f)),o.hand[1]=had(o.hand[1],v3(1.7f,1.3f,1.5f)),0),thorn(&o,curBoss))) HUM("spore",S_SPELL,spore(&o,curBoss)) HUM("witch",S_SPELL,witch(&o,curBoss)) HUM("king",S_SWEEP,king(&o,curBoss)) HUM("hollow",S_SPELL,hollowPriest(&o,curBoss))

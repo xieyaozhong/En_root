@@ -80,7 +80,9 @@ static int glow(uint32_t h,float e){int m=material(h,0,1,.7f,.8f);mats[m].emis=e
 /* ---------- primitives ---------- */
 enum { ELL,CAP,BOX,SKIRT,TORUS,CYL,BEZ,BLADE,SHEET,STAR,GEM,BRIM };
 typedef struct { int type,mat,grp; float k; V c; M R; V a,b,d; float p[10]; V bc; float br; int ncut; V cn[3]; float cd[3]; float shell; float na,nf; int pat; float pp[8]; float safe; } Prim;
-#define MAXP 2600
+#ifndef MAXP
+#define MAXP 9000
+#endif
 static Prim P[MAXP]; static int np; static int curgrp=0; static float curk=0;
 static M XR; static V XT; static float XS=1;     /* global model transform */
 static void reset(void){np=0;curgrp=0;curk=0;XR=ident();XT=v3(0,0,0);XS=1;}

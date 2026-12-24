@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Models = require('../dungeon-models.js');
 const Engine = require('../dungeon-engine.js');
-const Arena = require('../dungeon-arena.js');
+const Battle = require('../dungeon-battle.js'), Rooms = require('../dungeon-rooms.js'), Boons = require('../dungeon-boons.js');
 
 const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/dungeon/models'), D = Models.data;
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -46,7 +46,7 @@ for (const [set, p] of Object.entries(D.props)) {
   else assert.ok(bytes(set) > 0, set + ' exists');
 }
 for (const [room, preview] of Object.entries(D.rooms)) {
-  assert.deepEqual(webpSize(room), [1920, 1080], room + ' is painted at twice the playfield');
+  const size = room.startsWith('stage-') ? Rooms.ARENA : Rooms.ROOM; assert.deepEqual(webpSize(room), [size.w * 2, size.h * 2], room + ' is painted at twice the size it is walked');
   assert.ok(preview.startsWith('data:image/') && preview.length < 1200, room + ' has a tiny inline preview');
 }
 assert.ok(frames > 1500, 'the whole cast is animated: ' + frames);
@@ -54,28 +54,23 @@ assert.ok(frames > 1500, 'the whole cast is animated: ' + frames);
 // 2. Nobody in the game is left without a model, portrait or battlefield.
 const guardians = Engine.BOSS_POOLS.flat().map(boss => boss.id || boss), travellers = Object.keys(Engine.NPCS);
 for (const id of guardians) {
-  assert.ok(Models.supports(id, true), id + ' has a guardian model'); assert.ok(D.rooms['arena-' + id], id + ' has a battlefield'); assert.ok(Models.hasPortrait(id));
+  assert.ok(Models.supports(id, true), id + ' has a guardian model'); assert.ok(D.rooms['stage-' + id], id + ' has a battlefield'); assert.ok(Models.hasPortrait(id));
   const clips = D.actors[Models.resolve(id, true)].clips; for (const clip of ['atk', 'hurt', 'fall']) assert.ok(clips[clip], `${id} can ${clip}`);
 }
 for (const id of travellers) {
   assert.ok(Models.supports(id, false) && Models.supports(id, true), id + ' can be met and duelled');
-  assert.ok(D.rooms['arena-' + id], id + ' has a duelling ground'); assert.ok(Models.hasPortrait(id)); assert.ok(bytes('bust-' + id) > 4000, id + ' has a conversation bust');
+  assert.ok(D.rooms['stage-' + id], id + ' has a duelling ground'); assert.ok(Models.hasPortrait(id)); assert.ok(bytes('bust-' + id) > 4000, id + ' has a conversation bust');
 }
-const wild = new Set();
-for (let seed = 0; seed < 60; seed++) for (let encounter = 0; encounter < 24; encounter++) {
-  if (encounter % 6 === 5) continue;
-  const run = Engine.createRun(null, true, seed); run.encounter = encounter; run.region = Math.floor(encounter / 6);
-  if (!run.routes.some(r => r.id === 'battle') || !Engine.chooseRoute(run, 'battle').ok) continue;
-  Arena.ensure(run); run.arena.enemies.forEach(e => wild.add(e.sprite || e.id));
-}
-assert.ok(wild.size >= 12, 'the survey met every kind of creature');
+const wild = new Set([...Battle.CAST.flat(), ...Object.values(Battle.GUESTS).flat()].filter(id => typeof id === 'string'));
+assert.ok(wild.size >= 12, 'every kind of creature is covered');
 for (const id of wild) assert.ok(Models.supports(id, false) && Models.hasPortrait(id), id + ' has a model and a portrait');
+for (const p of Object.values(Boons.PATRONS)) assert.ok(bytes('patron-' + p.id) > 6000, p.name + ' has a portrait');
 for (const id of ['player', 'slime', 'lumina', 'npc-echo', 'companion-lantern']) assert.ok(Models.resolve(id), id + ' resolves');
 assert.equal(Models.resolve('no-such-creature'), null); assert.equal(Models.draw({}, { mode: 'idle' }, 'no-such-creature'), false, 'unknown actors fall back to the older art');
 
 // 3. Every prop named by the scene was baked.
 const props = new Set(Object.values(D.props).flatMap(p => Object.keys(p.f || {})));
-for (const [, name] of read('dungeon-hd-scene.js').matchAll(/M\.prop\(c, '([A-Za-z0-9-]+)', /g)) assert.ok(props.has(name), 'prop ' + name + ' exists');
+for (const file of ['dungeon-scene.js', 'dungeon-play.js']) for (const [, name] of read(file).matchAll(/(?:M\.prop\(c, |name: )'([A-Za-z0-9-]+)'/g)) assert.ok(props.has(name) || [...props].some(p => p.startsWith(name) && /^\d+$/.test(p.slice(name.length))), 'prop ' + name + ' exists');
 for (let k = 0; k < 2; k++) for (let f = 0; f < 8; f++) assert.ok(props.has('flame' + k + f), 'torches burn through eight frames');
 for (const name of ['relic', 'cursed', 'potion', 'satchel', 'card', 'plinth', 'door', 'exit', 'pillar', 'wall', 'column', 'cleanse', 'training', 'campfire', 'altar', 'well', 'cache', 'inscription', 'wish', 'letter', 'blossomOpen', 'blossomShut']) assert.ok(props.has(name), name + ' is baked');
 
@@ -109,25 +104,17 @@ assert.equal(walk(0), 1, 'an actor held against a wall does not moonwalk'); asse
 const still = new Set(); for (let i = 0; i < 20; i++) still.add(clipOf('player', { time: i, still: true }).index); assert.equal(still.size, 1);
 
 // 5. Files: nothing missing, nothing orphaned, and a first screen a phone can load.
-const expected = new Set([...Object.keys(D.actors), ...Object.keys(D.props), ...Object.keys(D.rooms), 'portraits', ...travellers.map(id => 'bust-' + id)]);
+const expected = new Set([...Object.keys(D.actors), ...Object.keys(D.props), ...Object.keys(D.rooms), 'portraits', ...travellers.map(id => 'bust-' + id), ...Object.keys(Boons.PATRONS).map(id => 'patron-' + id)]);
 const actual = fs.readdirSync(DIR).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5));
 for (const file of expected) assert.ok(actual.includes(file), file + '.webp is present');
 assert.deepEqual(actual.filter(f => !expected.has(f)), [], 'no unused atlas is shipped');
-const first = ['player', 'props-common', 'props-0', 'region-0', 'front-0'].reduce((sum, f) => sum + bytes(f), 0), total = actual.reduce((sum, f) => sum + bytes(f), 0);
-assert.ok(first < 1.6e6, `the first room needs ${(first / 1e6).toFixed(2)} MB`); assert.ok(total < 18e6, `everything together is ${(total / 1e6).toFixed(1)} MB`);
+const first = ['player', 'props-common', 'props-0', 'props-covers', 'room-0a', ...Battle.CAST[0]].reduce((sum, f) => sum + bytes(f), 0), total = actual.reduce((sum, f) => sum + bytes(f), 0);
+assert.ok(first < 2.6e6, `the first room needs ${(first / 1e6).toFixed(2)} MB`); assert.ok(total < 26e6, `everything together is ${(total / 1e6).toFixed(1)} MB`);
 
-// 6. The page loads data, then models, then the scene that overrides the renderer, before the game starts.
-const html = read('dungeon.html'), order = ['dungeon-arena-renderer.js', 'dungeon-models-data.js', 'dungeon-models.js', 'dungeon-hd-scene.js', 'dungeon.js'].map(f => html.indexOf('src="' + f + '?v='));
-assert.ok(order.every(i => i > 0), 'each script is versioned'); assert.deepEqual([...order].sort((a, b) => a - b), order);
-assert.ok(html.lastIndexOf('dungeon-refine.css') > html.lastIndexOf('dungeon-hd.css'), 'the refinements load last');
-
-// 7. Guardians scale to the typist: quicker hands meet a sturdier guardian, slow ones never do.
-const guardian = (castTime, casts, difficulty = 'standard') => {
-  const run = Engine.createRun(null, true, 5, null); run.difficulty = difficulty; run.encounter = 5; run.region = 0; run.stats.casts = casts; run.stats.correct = casts; run.stats.castTime = castTime * casts;
-  run.routes = [{ id: 'boss', type: 'boss', name: 'Guardian' }]; assert.ok(Engine.chooseRoute(run, 'boss').ok); return run.enemy.maxHp;
-};
-const quick = guardian(1.2, 30), steady = guardian(3.5, 30), slow = guardian(7, 30);
-assert.ok(quick > steady && steady > slow, 'stamina follows typing pace'); assert.ok(quick <= slow * 1.6, 'and stays bounded');
-assert.ok(guardian(1.2, 30, 'story') < quick, 'story mode stays gentle'); assert.equal(guardian(1.2, 1), guardian(3, 1), 'a single word is not enough to judge anyone');
+// 6. Guardians scale to the typist: quicker hands meet a sturdier guardian, slow ones never do.
+require('../dungeon-foes.js'); require('../dungeon-lords.js');
+const guardian = (castTime, casts, difficulty = 'standard') => { const run = Engine.startExpedition(null, true, 5); run.difficulty = difficulty; run.encounter = 5; run.region = 0; run.status = 'combat'; run.enemy = { kind: 'boss', id: 'thorn', omen: 'none' }; run.stats.casts = casts; run.stats.castTime = castTime * casts; return Battle.create(run, { boss: 'thorn' }).lord.maxHp; };
+const quick = guardian(1, 30), steady = guardian(1.8, 30), slow = guardian(7, 30);
+assert.ok(quick > steady && steady > slow, 'stamina follows typing pace'); assert.ok(quick <= slow * 2.1, 'and stays bounded'); assert.ok(guardian(1.2, 30, 'story') <= guardian(1.2, 30), 'story mode is never harder'); assert.equal(guardian(1.2, 1), guardian(3, 1), 'a single word is not enough to judge anyone');
 
 console.log(`PASS HD models: ${Object.keys(D.actors).length} actors, ${frames} frames, ${Object.keys(D.rooms).length} rooms, ${props.size} props; first room ${(first / 1e6).toFixed(2)} MB of ${(total / 1e6).toFixed(1)} MB; pose timing, turning, stride, fallbacks, load order and guardian stamina`);

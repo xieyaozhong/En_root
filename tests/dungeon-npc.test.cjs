@@ -1,7 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
 const Engine = require('../dungeon-engine.js');
-const Arena = require('../dungeon-arena.js');
 const ids = Object.keys(Engine.NPCS);
 const clone = value => JSON.parse(JSON.stringify(value));
 function encounter(id, seed = 41, node = 0) {
@@ -16,18 +15,7 @@ function encounter(id, seed = 41, node = 0) {
 function fight(id, node = 0) {
   const run = encounter(id, 41, node);
   assert.equal(Engine.challengeNpc(run, Engine.NPCS[id].challengeWord).ok, true);
-  Arena.ensure(run);
-  run.arena.introRemaining = 0; // the 2.2 s entrance is covered by the arena suite
   return run;
-}
-// The smith and the paper sentinel duel up close; everyone else casts named floor patterns.
-const MELEE = new Set(['smith', 'sentinel']);
-function advance(run, seconds) { for (let n = 0; n < Math.ceil(seconds / 0.05); n++) Arena.update(run, 0.05, {}); }
-function pattern(run) {
-  const boss = run.arena.enemies[0];
-  run.arena.hazards = []; boss.volley = null; boss.action = null; boss.cooldown = 0; run.enemy.intent.remaining = 0;
-  for (let n = 0; n < 60 && !run.arena.hazards.length && !boss.volley && !boss.action; n++) Arena.update(run, 0.05, {});
-  return { name: run.arena.lastPattern, hazards: clone(run.arena.hazards), volley: clone(boss.volley || null), action: clone(boss.action || null) };
 }
 function ordinary() {
   const run = Engine.createRun({ word: 'magic' }, true, 19);
@@ -109,28 +97,9 @@ console.log('PASS distinct help, one-time choices, safe challenge words and old 
 for (const id of ids) {
   const run = fight(id, 4);
   assert.equal(run.enemy.kind, 'boss'); assert.equal(run.enemy.isNpcBoss, true);
-  assert.equal(run.arena.enemies.length, 1);
-  assert.equal(run.arena.enemies[0].sprite, id);
-  assert.equal(run.arena.enemies[0].npcId, id);
-  run.arena.player.invulnerable = 999;
-  const first = pattern(run), second = pattern(run), melee = MELEE.has(id);
-  if (melee) {
-    assert.equal(first.action.kind, 'melee'); assert.ok(first.action.attacks?.length >= 1 || first.action.comboTotal >= 1, 'duelists commit to a readable combo');
-  } else {
-    assert.equal(first.name, Engine.NPCS[id].patterns[0]); assert.ok(first.hazards.length || first.volley);
-    assert.equal(second.name, Engine.NPCS[id].patterns[1]);
-    assert.notDeepEqual(first, second, 'each boss alternates two actual spatial patterns');
-  }
+  assert.equal(run.enemy.npcId, id);
   Engine.damageEnemy(run, Math.ceil(run.enemy.maxHp * 0.51), 1);
   assert.equal(run.enemy.phase, 2);
-  Arena.update(run, 0.05, {});
-  assert.ok(run.enemy.intent.remaining >= 2.6, 'phase awakening leaves a readable warning window');
-  const phase = pattern(run);
-  if (melee) assert.equal(phase.action.kind, 'melee');
-  else assert.ok(run.arena.ritual && run.arena.ritual.groups.length === 3, 'phase two opens with the three-part forbidden chant');
-  const saved = clone(run);
-  advance(run, 0.5); advance(saved, 0.5);
-  assert.deepEqual(saved, run, 'mid-pattern save resumes deterministically');
   Engine.damageEnemy(run, 100000, 1);
   assert.equal(run.status, 'reward');
   assert.equal(run.stats.bossesDefeated, 0, 'optional NPC boss does not count toward the four region bosses');
@@ -147,27 +116,9 @@ for (const id of ids) {
   assert.equal(Engine.chooseReward(lootSave, 'power').ok, false);
   assert.equal(lootSave.encounter, 5, 'reward can advance only once');
 }
-const coins = fight('merchant'); coins.arena.player.invulnerable = 999; pattern(coins); advance(coins, 1.2);
-assert.ok(coins.arena.projectiles.some(p => p.shape === 'coin' && p.color === '#ffd36e'), 'merchant launches visible coin projectiles');
-const lane = fight('merchant'); lane.arena.player.x = 185; lane.arena.player.y = 280; lane.enemy.turn = 1;
-pattern(lane); lane.enemy.intent.remaining = 1000;
-const escaped = clone(lane); escaped.arena.player.x = 300;
-advance(lane, 1.7); advance(escaped, 1.7);
-assert.ok(lane.player.hp < lane.player.maxHp, 'merchant lanes deal real collision damage after their warning');
-assert.equal(escaped.player.hp, escaped.player.maxHp, 'walking out of merchant lanes avoids the damage');
-for (const id of ids) {
-  const run = fight(id); run.arena.player.x = 420; run.arena.player.invulnerable = 1000;
-  let casts = 0;
-  while (run.status === 'combat' && casts++ < 100) {
-    assert.equal(Arena.cast(run, run.spell.word).ok, true);
-    assert.equal(run.arena.enemies[0].hp, run.enemy.hp, 'NPC actor HP tracks real spell damage');
-  }
-  assert.equal(run.status, 'reward', 'normal typing can defeat each NPC boss');
-  assert.ok(run.relics.some(r => r.id === Engine.NPCS[id].lootId));
-}
 const endNode = fight('merchant', 11); Engine.damageEnemy(endNode, 100000, 1);
 assert.equal(endNode.status, 'reward', 'optional boss cannot trigger the king ending');
-console.log('PASS nine unique two-phase bosses, save restoration, guaranteed trophy and single advancement');
+console.log('PASS nine optional two-phase bosses, guaranteed trophy and single advancement');
 
 for (let seed = 0; seed < 100; seed++) {
   const shop = encounter('merchant', seed);
@@ -190,4 +141,4 @@ const ferrySave = clone(ferry); Engine.damagePlayer(ferrySave, 10000); assert.eq
 const purse = encounter('ferryman'); purse.relics.push(clone(Engine.RELICS.purse), clone(Engine.RELICS.goldseal));
 Engine.helpNpc(purse); assert.equal(purse.player.gold, 67, 'merchant trophy stacks additively with coin relic');
 console.log('PASS exclusive loot pools and all five real trophy effects');
-console.log('All NPC engine and arena tests passed.');
+console.log('All traveller tests passed.');

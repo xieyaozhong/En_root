@@ -356,10 +356,11 @@
         'windup', 'swing', 'recover', 'perfect-dodge', 'ritual-start', 'ritual-step', 'ritual-break', 'ritual-fail',
         'chant-letter', 'chant-wrong', 'chant-ready', 'perfect-cast', 'fast-cast', 'signature-cast', 'root-cast',
         'clash-tap', 'clash-win', 'clash-lose', 'combo', 'shield-up', 'room-clear', 'reward', 'camp', 'shop',
-        'affinity', 'summon', 'veil', 'seal-step', 'seal-complete', 'heartbeat'].includes(kind)) return false;
+        'affinity', 'summon', 'veil', 'seal-step', 'seal-complete', 'heartbeat',
+        'impact', 'impact-heavy', 'hurt', 'block', 'kill', 'blast', 'bell', 'execute', 'poise-break', 'arcana', 'rune', 'door', 'blessing', 'pick', 'step-on', 'lock', 'freeze'].includes(kind)) return false;
       const now = this._context.currentTime + 0.008;
       const dramatic = ['win', 'bossIntro', 'bossPhase', 'bossDeath', 'playerDeath'].includes(kind);
-      const rapid = ['chant-letter', 'clash-tap', 'combo'].includes(kind);
+      const rapid = ['chant-letter', 'clash-tap', 'combo', 'impact', 'kill', 'blast', 'pick'].includes(kind);
       if (this._lastSfx[kind] !== undefined && now - this._lastSfx[kind] < (dramatic ? 0.8 : rapid ? 0.028 : 0.07)) return false;
       this._lastSfx[kind] = now;
       const score = scoreFor(this._scene);
@@ -501,6 +502,42 @@
         const urgency = progress;
         this._tone(36, now, 0.16, { channel: 'sfx', wave: 'sine', gain: 0.05 + urgency * 0.06, slide: 28 });
         this._tone(34, now + 0.16, 0.13, { channel: 'sfx', wave: 'sine', gain: 0.035 + urgency * 0.045, slide: 27 });
+      } else if (kind === 'impact' || kind === 'impact-heavy') {
+        // A spell landing: a low body, a snap on top, and a note that keeps the word's little melody going.
+        const heavy = kind === 'impact-heavy', g = distGain;
+        this._tone(heavy ? 46 : 52, now, heavy ? 0.26 : 0.16, { channel: 'sfx', wave: 'sine', gain: (heavy ? 0.2 : 0.13) * g, slide: heavy ? 26 : 34, pan });
+        this._noise(now, heavy ? 0.22 : 0.12, (heavy ? 0.13 : 0.085) * g, heavy ? 1500 : 2400, 'sfx', 'lowpass', pan);
+        this._noise(now, 0.05, 0.05 * g, 6200, 'sfx', 'highpass', pan);
+        this._tone(ladder(step + (heavy ? 5 : 3)), now + 0.01, heavy ? 0.42 : 0.24, { channel: 'sfx', wave: 'triangle', gain: (heavy ? 0.055 : 0.036) * g, cutoff: 4200, pan });
+      } else if (kind === 'hurt') {
+        this._tone(50, now, 0.24, { channel: 'sfx', wave: 'sawtooth', gain: 0.13, slide: 30, cutoff: 900 });
+        this._noise(now, 0.2, 0.14, 1100, 'sfx', 'lowpass'); this._tone(root + 1, now, 0.3, { channel: 'sfx', wave: 'square', gain: 0.03, slide: root - 11, cutoff: 1400 });
+      } else if (kind === 'block') {
+        [24, 31].forEach((note, i) => this._tone(root + note, now + i * 0.02, 0.28, { channel: 'sfx', wave: 'triangle', gain: 0.05, cutoff: 6400 })); this._noise(now, 0.08, 0.06, 5200, 'sfx', 'highpass');
+      } else if (kind === 'kill') {
+        this._noise(now, 0.26, 0.085 * distGain, 1900, 'sfx', 'bandpass', pan); this._tone(root + 12, now, 0.26, { channel: 'sfx', wave: 'triangle', gain: 0.055 * distGain, slide: root + 24, cutoff: 3600, pan }); this._tone(44, now, 0.2, { channel: 'sfx', wave: 'sine', gain: 0.12 * distGain, slide: 28, pan });
+      } else if (kind === 'blast') {
+        this._tone(48, now, 0.24, { channel: 'sfx', wave: 'sine', gain: 0.13 * distGain, slide: 27, pan }); this._noise(now, 0.26, 0.07 * distGain, 900, 'sfx', 'lowpass', pan);
+      } else if (kind === 'bell') {
+        [0, 7.02, 12.1, 19.3, 24].forEach((note, i) => this._tone(root - 12 + note, now, 1.5 - i * 0.2, { channel: 'sfx', wave: 'sine', gain: 0.075 / (1 + i * 0.6), pan }));
+      } else if (kind === 'poise-break') {
+        this._noise(now, 0.4, 0.13, 4200, 'sfx', 'highpass'); this._tone(40, now, 0.5, { channel: 'sfx', wave: 'sine', gain: 0.2, slide: 24 }); [24, 19, 31].forEach((note, i) => this._tone(root + note, now + i * 0.05, 0.5, { channel: 'sfx', wave: 'triangle', gain: 0.055, cutoff: 5600 }));
+      } else if (kind === 'execute') {
+        this._noise(now, 0.5, 0.16, 2600, 'sfx', 'lowpass'); this._tone(38, now, 0.7, { channel: 'sfx', wave: 'sine', gain: 0.24, slide: 22 }); this._tone(root + 24, now, 0.35, { channel: 'sfx', wave: 'sawtooth', gain: 0.05, slide: root, cutoff: 3600 }); [0, 7, 12, 19].forEach((note, i) => this._tone(root + note, now + 0.06 + i * 0.03, 0.8, { channel: 'sfx', wave: 'triangle', gain: 0.05, cutoff: 3200 }));
+      } else if (kind === 'arcana') {
+        this._tone(root - 12, now, 0.8, { channel: 'sfx', wave: 'sawtooth', gain: 0.05, slide: root + 12, cutoff: 2600, attack: 0.1 }); [0, 4, 7, 12, 16, 19, 24].forEach((note, i) => this._tone(root + note, now + i * 0.09, 0.6, { channel: 'sfx', wave: 'sine', gain: 0.05, cutoff: 5200, pan: (i - 3) * 0.12 }));
+      } else if (kind === 'rune') {
+        this._tone(root - 5, now, 0.4, { channel: 'sfx', wave: 'triangle', gain: 0.1, slide: root - 17 }); this._noise(now, 0.34, 0.09, 1700, 'sfx', 'bandpass'); [12, 16, 19].forEach((note, i) => this._tone(root + note, now + i * 0.03, 0.4, { channel: 'sfx', wave: 'triangle', gain: 0.045, cutoff: 4600 }));
+      } else if (kind === 'door') {
+        this._noise(now, 0.6, 0.05, 700, 'sfx', 'lowpass'); [0, 7, 12].forEach((note, i) => this._tone(root + note, now + i * 0.12, 0.7, { channel: 'sfx', wave: 'sine', gain: 0.05, cutoff: 2600, attack: 0.03 }));
+      } else if (kind === 'blessing') {
+        [0, 7, 12, 16, 19, 24, 28].forEach((note, i) => this._tone(root + note, now + i * 0.06, 0.8, { channel: 'sfx', wave: i % 2 ? 'triangle' : 'sine', gain: 0.05, cutoff: 5400, pan: (i - 3) * 0.1 })); this._noise(now + 0.05, 0.6, 0.02, 6800, 'sfx', 'highpass');
+      } else if (kind === 'pick') {
+        this._tone(ladder(step + 4), now, 0.09, { channel: 'sfx', wave: 'triangle', gain: 0.032, cutoff: 5200 });
+      } else if (kind === 'step-on' || kind === 'lock') {
+        this._tone(root + 19, now, 0.08, { channel: 'sfx', wave: 'square', gain: 0.022, cutoff: 4200 });
+      } else if (kind === 'freeze') {
+        this._tone(root + 24, now, 1.1, { channel: 'sfx', wave: 'sine', gain: 0.05, slide: root - 12 }); this._noise(now, 0.7, 0.03, 5600, 'sfx', 'highpass');
       } else {
         this._tone(root, now, 0.12, { channel: 'sfx', wave: 'triangle', gain: 0.075 });
         this._tone(root - 1, now + 0.13, 0.17, { channel: 'sfx', wave: 'triangle', gain: 0.065 });

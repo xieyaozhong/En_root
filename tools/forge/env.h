@@ -1,10 +1,10 @@
 /* Rooms and props. Oblique projection: screen x = X, screen y = Z - Y, so footprints match collision boxes 1:1. */
 typedef struct { V p; float r,i; float c[3]; } Light;
-static Light lights[48]; static int nl=0; static float envAmb[3]={.42f,.46f,.56f}, envKey[3]={.60f,.62f,.62f}, envFill=.20f; static int region_=0; static float envGain=1;
+static Light lights[96]; static int nl=0; static float envAmb[3]={.42f,.46f,.56f}, envKey[3]={.60f,.62f,.62f}, envFill=.20f; static int region_=0; static float envGain=1;
 static void light(float x,float y,float z,float r,float i,uint32_t h){Light*l=&lights[nl++];l->p=v3(x,y,z);l->r=r;l->i=i;l->c[0]=((h>>16)&255)/255.f;l->c[1]=((h>>8)&255)/255.f;l->c[2]=(h&255)/255.f;}
 typedef struct { int mat; float tone; V n; float emis; } Floor;
 static Floor (*floorFn)(float x,float z)=0;
-static int FM[16];
+static int FM[16];static int noInlay_=0;static float (*edgeFn)(float,float)=0;
 static float vor(float x,float z,float sx,float sz,float jit,float*id,float*edge){float gx=x/sx,gz=z/sz;int ix=(int)floorf(gx),iz=(int)floorf(gz);float d1=9e9f,d2=9e9f;V b1=v3(0,0,0),b2=b1;int bi=0,bj=0;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){int X=ix+a,Z=iz+b;float px=(X+.5f+((Z&1)?.25f:-.25f)+jit*hash3(X,Z,1)*.5f)*sx,pz=(Z+.5f+jit*hash3(X,Z,2)*.5f)*sz;float dx=x-px,dz=(z-pz)*(sx/sz);float d=dx*dx+dz*dz;if(d<d1){d2=d1;b2=b1;d1=d;b1=v3(px,0,pz);bi=X;bj=Z;}else if(d<d2){d2=d;b2=v3(px,0,pz);}}
   float ax=b2.x-b1.x,az=(b2.z-b1.z)*(sx/sz);float L=sqrtf(ax*ax+az*az)+1e-4f;float mx=(b1.x+b2.x)*.5f,mz=(b1.z+b2.z)*.5f;*edge=fabsf((x-mx)*ax/L+((z-mz)*(sx/sz))*az/L);*id=hash3(bi,bj,7);return sqrtf(d1);}
 static float brick(float x,float z,float sx,float sz,float*id,float*edge){int row=(int)floorf(z/sz);float X=x+((row&1)?sx*.5f:0)+hash1(row*17)*sx*.18f;int col=(int)floorf(X/sx);float a=X/sx-col,b=z/sz-row;*edge=fminf(fminf(a,1-a)*sx,fminf(b,1-b)*sz);*id=hash3(col,row,11);return b;}
@@ -12,7 +12,7 @@ static float ringd(float x,float z,float cx,float cz,float r){return fabsf(sqrtf
 static float ngon(float x,float z,float cx,float cz,float r,int n,float rot){float a=atan2f(x-cx,z-cz)+rot,d=sqrtf((x-cx)*(x-cx)+(z-cz)*(z-cz));float s=TAU/n;a=a-s*floorf(a/s+.5f);return d*cosf(a)-r*cosf(s*.5f);}
 static float segd(float x,float z,float ax,float az,float bx,float bz){float px=x-ax,pz=z-az,dx=bx-ax,dz=bz-az;float t=sat((px*dx+pz*dz)/(dx*dx+dz*dz));px-=dx*t;pz-=dz*t;return sqrtf(px*px+pz*pz);}
 static void renderEnv(int w,int h,float ax,float ay,float ppu,int SS,uint8_t*out,int withFloor){
-  V f=nrm(v3(0,-1,-1));GR=ident();GT=v3(0,0,0);V Lk=nrm(v3(-.55f,.74f,-.40f)),Lf=nrm(v3(.25f,.35f,.90f));buildShadow(Lk);float inv=1/ppu;int N=SS*SS;const int TS=8;static int lid[48];memset(out,0,w*h*4);
+  V f=nrm(v3(0,-1,-1));GR=ident();GT=v3(0,0,0);V Lk=nrm(v3(-.55f,.74f,-.40f)),Lf=nrm(v3(.25f,.35f,.90f));buildShadow(Lk);float inv=1/ppu;int N=SS*SS;const int TS=8;static int lid[96];memset(out,0,w*h*4);
   float*Z=malloc(sizeof(float)*w*h);int*G=malloc(sizeof(int)*w*h);float*T=malloc(sizeof(float)*w*h*4);int*Mt=malloc(sizeof(int)*w*h);float*E=malloc(sizeof(float)*w*h);
   for(int i=0;i<w*h;i++){Z[i]=1e9f;G[i]=-1;Mt[i]=0;}
   for(int ty=0;ty<h;ty+=TS)for(int tx=0;tx<w;tx+=TS){float cx=(tx+TS*.5f-ax)*inv,cy=(ty+TS*.5f-ay)*inv,hw=TS*.5f*inv;tileL.n=0;aoL.n=0;float tmin=1e9f,tmax=-1e9f;
