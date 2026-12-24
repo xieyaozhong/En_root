@@ -22,7 +22,12 @@
   const pref = store.get(PREF, { move: 'smart', quality: 'auto', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), difficulty: 'standard', seen: {} }), sound = store.get('enroot_dungeon_audio_v2', { enabled: true, music: true, haptics: true, volume: 0.45 }); if (!pref.seen) pref.seen = {};
   const savePref = () => store.set(PREF, pref), saveSound = () => store.set('enroot_dungeon_audio_v2', sound);
   const Audio = window.DungeonAudio ? (typeof window.DungeonAudio === 'function' ? new window.DungeonAudio() : window.DungeonAudio) : null;
-  let audioOn = false; async function wakeAudio() { if (!Audio || audioOn || !sound.enabled) return; audioOn = true; try { Audio.setVolume(sound.volume); Audio.setMusicEnabled(sound.music); if (Audio.resumeFromGesture) await Audio.resumeFromGesture(); await Audio.setEnabled(true); music(); } catch (e) { audioOn = false; } }
+  /** Phones allow sound only from a finished tap and may cut it off again (a call, another app), so every later tap checks and brings it back. */
+  let audioOn = false; function wakeAudio() {
+    if (!Audio || !sound.enabled) return Promise.resolve(false);
+    try { const st = Audio.getStatus(); if (st.running && st.enabled) return Promise.resolve(true); if (!audioOn) { audioOn = true; Audio.setVolume(sound.volume); Audio.setMusicEnabled(sound.music); } return Promise.resolve(st.enabled ? Audio.resumeFromGesture() : Audio.setEnabled(true)).then(ok => { if (ok) music(); return ok; }, () => false); } catch (e) { return Promise.resolve(false); }
+  }
+  for (const k of ['pointerup', 'touchend', 'keydown']) document.addEventListener(k, ev => { if (ev.isTrusted && !ev.repeat) void wakeAudio(); }, { capture: true, passive: true });
   const sfx = (k, o) => { if (Audio && sound.enabled) try { Audio.sfx(k, o); } catch (e) {} };
   let buzzAt = 0; const buzz = p => { if (!sound.haptics || !navigator.vibrate || performance.now() - buzzAt < 40) return; buzzAt = performance.now(); try { navigator.vibrate(p); } catch (e) {} };
 
