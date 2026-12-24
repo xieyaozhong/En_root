@@ -14,22 +14,22 @@
     { id: 'astral', name: '星誓花庭', subtitle: '讓未完成的約定重新成為星光', color: '#efb2e3', boss: 'astral' }
   ];
   var ITEMS = {
-    potion: { id: 'potion', name: '苔露藥水', icon: '✚', description: '恢復 38 點生命；任何探索階段皆可使用。', price: 24 },
-    bomb: { id: 'bomb', name: '星火炸彈', icon: '✹', description: '在身邊炸開，對附近所有敵人造成大量傷害。', price: 30 },
-    hourglass: { id: 'hourglass', name: '凝時沙漏', icon: '⌛', description: '讓時間停住 3.5 秒，只有你能動。', price: 22 },
-    barrier: { id: 'barrier', name: '琥珀護符', icon: '◇', description: '立即獲得 30 點護盾，持續至戰鬥結束。', price: 25 },
-    focus: { id: 'focus', name: '靈感墨水', icon: '◆', description: '接下來 3 次咒語傷害增加 12 點。', price: 26 },
-    spellbreaker: { id:'spellbreaker',name:'封咒破針',icon:'✥',description:'打斷首領正在準備的招式，清空場上飛彈，並大幅削減架勢。',price:44 }
+    potion: { id: 'potion', name: '苔露藥水', icon: '✚', description: '恢復 38 生命', price: 24 },
+    bomb: { id: 'bomb', name: '星火炸彈', icon: '✹', description: '重創身邊所有敵人', price: 30 },
+    hourglass: { id: 'hourglass', name: '凝時沙漏', icon: '⌛', description: '時間停住 3.5 秒', price: 22 },
+    barrier: { id: 'barrier', name: '琥珀護符', icon: '◇', description: '本場護盾 ＋30', price: 25 },
+    focus: { id: 'focus', name: '靈感墨水', icon: '◆', description: '接下來 3 次咒語，傷害 ＋12', price: 26 },
+    spellbreaker: { id:'spellbreaker',name:'封咒破針',icon:'✥',description:'打斷首領，清空飛彈，重擊架勢',price:44 }
   };
   var RELICS = {
-    ember: { id: 'ember', name: '餘燼羽毛', icon: '♨', description: '所有咒語傷害增加 4 點。', price: 65 },
-    moss: { id: 'moss', name: '苔心種子', icon: '❧', description: '每次正確施法恢復 1 點生命。', price: 65 },
-    shell: { id: 'shell', name: '古龍鱗片', icon: '▰', description: '每場戰鬥開始時獲得 18 點護盾。', price: 60 },
-    prism: { id: 'prism', name: '詞源稜鏡', icon: '◈', description: '本命咒語額外造成 14 點傷害。', price: 65 },
-    clock: { id: 'clock', name: '靜夜懷錶', icon: '◷', description: '敵人招式的預警時間延長 15%。', price: 65 },
-    fang: { id: 'fang', name: '連響獠牙', icon: 'ϟ', description: '連擊達 3 時，咒語額外造成 6 點傷害。', price: 60 },
-    purse: { id: 'purse', name: '拾星口袋', icon: '✧', description: '獲得金幣時增加 35%；取得時立刻獲得 20 金幣。', price: 55 },
-    phoenix: { id: 'phoenix', name: '不熄燈芯', icon: '☀', description: '每趟遠征一次：受到致命傷時恢復 50 點生命。', price: 75 }
+    ember: { id: 'ember', name: '餘燼羽毛', icon: '♨', description: '咒語傷害 ＋4', price: 65 },
+    moss: { id: 'moss', name: '苔心種子', icon: '❧', description: '每次施法恢復 1 生命', price: 65 },
+    shell: { id: 'shell', name: '古龍鱗片', icon: '▰', description: '開場護盾 ＋18', price: 60 },
+    prism: { id: 'prism', name: '詞源稜鏡', icon: '◈', description: '奧義傷害 ＋22', price: 65 },
+    clock: { id: 'clock', name: '靜夜懷錶', icon: '◷', description: '紅框預警延長 15%', price: 65 },
+    fang: { id: 'fang', name: '連響獠牙', icon: 'ϟ', description: '連擊 3 以上，咒語傷害 ＋6', price: 60 },
+    purse: { id: 'purse', name: '拾星口袋', icon: '✧', description: '金幣收入 ＋35%，並立刻得到 20 金幣', price: 55 },
+    phoenix: { id: 'phoenix', name: '不熄燈芯', icon: '☀', description: '每趟一次，倒下時恢復 50 生命', price: 75 }
   };
   var BASICS = [
     { word: 'spark', zh: '火花', name: '星火術', type: 'attack', power: 17 },
@@ -46,25 +46,25 @@
   // Spatial boons also appear in the existing reward/shop pools. Old turn-based
   // saves retain their original behavior until the arena is lazily created.
   Object.assign(RELICS, {
-    gale: { id: 'gale', name: '迅風羽', icon: '➶', description: '衝刺多一次；移動速度增加 12%，衝刺冷卻縮短 0.24 秒。', price: 65 },
-    thunderstep: { id: 'thunderstep', name: '雷步印', icon: 'ϟ', description: '衝刺結束時放出雷環，傷害 105 步內的所有敵人。', price: 70 },
-    chronolens: { id: 'chronolens', name: '凝時透鏡', icon: '◷', description: '極限閃避的慢動作再延長 0.35 秒。', price: 70 },
-    bloodsigil: { id: 'bloodsigil', name: '詛咒・咒血棘冠', icon: '♜', cursed: true, description: '所有咒語基礎傷害 +10，但治癒、藥水與休息恢復量減半（復活除外）。營火可付費解除。', price: 45 },
-    hollowcoin: { id: 'hollowcoin', name: '詛咒・空鐘契幣', icon: '◉', cursed: true, description: '獲得金幣 +70%，但受到的傷害 +25%（護盾也承受加成）。營火可付費解除。', price: 35 },
-    fracture: { id: 'fracture', name: '詛咒・裂魂星核', icon: '✷', cursed: true, description: '本命咒語基礎傷害 +26，取得時生命上限 -24。營火解除時恢復上限，不補回生命。', price: 45 },
-    starlace: { id: 'starlace', name: '連星線', icon: '✧', description: '咒語命中後，連向目標附近的另一名敵人，追加傷害。', price: 70 },
-    frostglass: { id: 'frostglass', name: '霜時石', icon: '❄', description: '每次正確施法後，敵人與飛彈減速 35%，持續 2 秒。', price: 70 }
+    gale: { id: 'gale', name: '迅風羽', icon: '➶', description: '衝刺 ＋1 次，移速 ＋12%，衝刺冷卻 −0.24 秒', price: 65 },
+    thunderstep: { id: 'thunderstep', name: '雷步印', icon: 'ϟ', description: '衝刺結束時，電擊周圍敵人', price: 70 },
+    chronolens: { id: 'chronolens', name: '凝時透鏡', icon: '◷', description: '極限閃避的慢動作 ＋0.35 秒', price: 70 },
+    bloodsigil: { id: 'bloodsigil', name: '詛咒・咒血棘冠', icon: '♜', cursed: true, description: '咒語傷害 ＋10，但恢復減半（復活除外）。營地可解除', price: 45 },
+    hollowcoin: { id: 'hollowcoin', name: '詛咒・空鐘契幣', icon: '◉', cursed: true, description: '金幣收入 ＋70%，但受到傷害 ＋25%。營地可解除', price: 35 },
+    fracture: { id: 'fracture', name: '詛咒・裂魂星核', icon: '✷', cursed: true, description: '奧義傷害 ＋42，但生命上限 −24。營地可解除', price: 45 },
+    starlace: { id: 'starlace', name: '連星線', icon: '✧', description: '命中後，連向附近另一名敵人', price: 70 },
+    frostglass: { id: 'frostglass', name: '霜時石', icon: '❄', description: '施法後，敵人與飛彈減速 35%，2 秒', price: 70 }
   });
   // Challenge trophies are earned from their owner, never from a normal loot roll.
   Object.assign(RELICS, {
-    goldseal: { id: 'goldseal', name: '契金王印', icon: '¤', description: '獲得的金幣增加 25%，可與拾星口袋疊加。', special: true },
-    dewheart: { id: 'dewheart', name: '千露之心', icon: '❦', description: '每次正確施法恢復 1.5 點生命，可與苔心種子疊加。', special: true },
-    forgecore: { id: 'forgecore', name: '不滅爐心', icon: '♨', description: '所有咒語傷害增加 7 點。', special: true },
-    wayfinder: { id: 'wayfinder', name: '活頁星圖', icon: '✥', description: '每次完美詠唱獲得 3 點護盾，護盾上限為 60。', special: true },
-    ferrypass: { id: 'ferrypass', name: '歸航燈票', icon: '☽', description: '每趟遠征一次：受到致命傷時恢復 70 點生命，並獲得 20 點護盾。', special: true },
-    lanternwake: { id: 'lanternwake', name: '不眠星燈', icon: '✺', description: '每場戰鬥開始時獲得 12 點護盾，可與古龍鱗片疊加。', special: true },
-    echoquill: { id: 'echoquill', name: '複音羽筆', icon: '♫', description: '本命咒語的基礎傷害增加 8 點。', special: true },
-    paperedge: { id: 'paperedge', name: '千摺刃印', icon: '▱', description: '所有咒語傷害增加 3 點；護盾咒額外獲得 6 點護盾。', special: true }
+    goldseal: { id: 'goldseal', name: '契金王印', icon: '¤', description: '金幣收入 ＋25%', special: true },
+    dewheart: { id: 'dewheart', name: '千露之心', icon: '❦', description: '每次施法恢復 1.5 生命', special: true },
+    forgecore: { id: 'forgecore', name: '不滅爐心', icon: '♨', description: '咒語傷害 ＋7', special: true },
+    wayfinder: { id: 'wayfinder', name: '活頁星圖', icon: '✥', description: '完美詠唱時，護盾 ＋3（最多 60）', special: true },
+    ferrypass: { id: 'ferrypass', name: '歸航燈票', icon: '☽', description: '每趟一次，倒下時恢復 70 生命、20 護盾', special: true },
+    lanternwake: { id: 'lanternwake', name: '不眠星燈', icon: '✺', description: '開場護盾 ＋12', special: true },
+    echoquill: { id: 'echoquill', name: '複音羽筆', icon: '♫', description: '奧義傷害 ＋13', special: true },
+    paperedge: { id: 'paperedge', name: '千摺刃印', icon: '▱', description: '咒語傷害 ＋3，護盾技再 ＋6', special: true }
   });
   var NPCS = {
     merchant: { id: 'merchant', name: '鍍金旅商・柯恩', title: '流浪商人', sprite: 'merchant', color: '#f3c26f', icon: '◆',
@@ -72,39 +72,39 @@
       challengeWord: 'debt', challengeDescription: '輸入 debt 宣告拒絕契約，挑戰金幣彈幕與封路金庫。', lootId: 'goldseal', lootName: '契金王印', hp: 260,
       patterns: ['追債金雨', '金庫封街'] },
     healer: { id: 'healer', name: '苔露醫師・芙苓', title: '苔露醫師', sprite: 'healer', color: '#91dfb1', icon: '❦',
-      description: '她用月露照料傷者，藥箱底下卻藏著帶刺的古老誓言。', helpDescription: '恢復 45 點生命，並獲得 1 瓶苔露藥水。',
+      description: '她用月露照料傷者，藥箱底下卻藏著帶刺的古老誓言。', helpDescription: '恢復 45 生命，藥水 ×1',
       challengeWord: 'thorn', challengeDescription: '輸入 thorn 喚醒荊棘誓言，迎戰追蹤毒花與環形根蔓。', lootId: 'dewheart', lootName: '千露之心', hp: 235,
       patterns: ['藥園禁足', '千露根環'] },
     smith: { id: 'smith', name: '星鐵鍛師・布洛', title: '星鐵鍛師', sprite: 'smith', color: '#ffa578', icon: '⚒',
-      description: '他的巨錘能替咒語鍛出鋒芒，也能把整座庭院當作鐵砧。', helpDescription: '本趟所有咒語威力永久增加 4 點。',
+      description: '他的巨錘能替咒語鍛出鋒芒，也能把整座庭院當作鐵砧。', helpDescription: '咒語威力 ＋4',
       challengeWord: 'forge', challengeDescription: '輸入 forge 提出試煉；巨錘會延遲落下並接續橫掃，以走位離開錘擊範圍，等完整收招再反擊。', lootId: 'forgecore', lootName: '不滅爐心', hp: 280,
       patterns: ['星鐵墜錘', '熔爐掃刃'] },
     cartographer: { id: 'cartographer', name: '迷途繪師・墨里', title: '迷途繪師', sprite: 'cartographer', color: '#b8abff', icon: '✥',
-      description: '他不停重畫不存在的道路，據說每張星圖都有自己的意志。', helpDescription: '獲得一件未持有的探索遺物；已全數擁有時改贈 40 金幣。',
+      description: '他不停重畫不存在的道路，據說每張星圖都有自己的意志。', helpDescription: '得到一件遺物',
       challengeWord: 'erase', challengeDescription: '輸入 erase 擦去星圖，穿越格線封鎖與交錯星軌。', lootId: 'wayfinder', lootName: '活頁星圖', hp: 240,
       patterns: ['刪界方格', '錯位星軌'] },
     ferryman: { id: 'ferryman', name: '渡燈船夫・赫渡', title: '渡燈船夫', sprite: 'ferryman', color: '#8ccce3', icon: '☽',
-      description: '他替迷失的燈火引路，卻從不回答河流通往何處。', helpDescription: '生命上限增加 10、恢復 20 點生命，並獲得 20 金幣。',
+      description: '他替迷失的燈火引路，卻從不回答河流通往何處。', helpDescription: '生命上限 ＋10，恢復 20 生命，＋20 金幣',
       challengeWord: 'toll', challengeDescription: '輸入 toll 質疑渡河代價，躲過靈潮與吸魂燈火。', lootId: 'ferrypass', lootName: '歸航燈票', hp: 265,
       patterns: ['忘川渡潮', '引魂燈陣'] }
   };
   Object.assign(NPCS, {
     lantern: { id: 'lantern', name: '燈旅精靈・路米', title: '提燈同行者', sprite: 'lantern', color: '#81ead8', icon: '✺', companionRole: 'support',
-      description: '它把遠行者的願望收進星燈，會跟在你身後，替即將熄滅的勇氣續光。', helpDescription: '邀請路米同行至本趟結束；跟隨走位，戰鬥中定期補充護盾。',
+      description: '它把遠行者的願望收進星燈，會跟在你身後，替即將熄滅的勇氣續光。', helpDescription: '付 1 瓶藥水。跟著你，定期補護盾',
       challengeWord: 'eclipse', challengeDescription: '輸入 eclipse 熄去星燈，閃避追光燈陣與層疊日蝕環。', lootId: 'lanternwake', lootName: '不眠星燈', hp: 245,
       patterns: ['追光燈陣', '不眠日蝕'] },
     echo: { id: 'echo', name: '回聲學徒・伊可', title: '複音詠唱者', sprite: 'echo', color: '#c8a4ff', icon: '♫', companionRole: 'mimic',
-      description: '伊可總慢半拍念出你的最後一個字；那些回聲卻能化為真正的魔法。', helpDescription: '邀請伊可同行至本趟結束；成功施法後，延遲模仿攻擊、治癒或護盾咒。錯字不會被模仿。',
+      description: '伊可總慢半拍念出你的最後一個字；那些回聲卻能化為真正的魔法。', helpDescription: '跟著你，重複你的咒語',
       challengeWord: 'silence', challengeDescription: '輸入 silence 打斷回聲，迎戰複音光束與延遲落點；第二道攻勢會晚一步落下。', lootId: 'echoquill', lootName: '複音羽筆', hp: 250,
       patterns: ['雙聲迴廊', '遲來的咒語'] },
     sentinel: { id: 'sentinel', name: '紙甲衛士・折鋒', title: '千摺守衛', sprite: 'sentinel', color: '#f5d48c', icon: '▱', companionRole: 'guard',
-      description: '一頁古老的守護誓言摺成了鎧甲。它不說話，只會跟上值得守護的旅人。', helpDescription: '邀請折鋒同行至本趟結束；跟隨玩家，定期以紙刃迎擊附近敵人。',
+      description: '一頁古老的守護誓言摺成了鎧甲。它不說話，只會跟上值得守護的旅人。', helpDescription: '跟著你，用紙刃攻擊',
       challengeWord: 'unfold', challengeDescription: '輸入 unfold 展開戰書；紙刃交替延遲斬與追擊，閃過最後一刀後抓住收招空檔。', lootId: 'paperedge', lootName: '千摺刃印', hp: 290,
       patterns: ['摺界斬', '千刃列陣'] }
   });
   Object.assign(RELICS, {
-    moonbrooch: { id: 'moonbrooch', name: '露米娜的月紋別針', icon: '✧', description: '每場戰鬥開始時獲得 10 點護盾；每兩次完美詠唱恢復 1 點生命。', special: true },
-    starpromise: { id: 'starpromise', name: '雙星之約', icon: '✧', description: '完成星光之約的紀念；本命咒語額外造成 10 點傷害。', special: true }
+    moonbrooch: { id: 'moonbrooch', name: '露米娜的月紋別針', icon: '✧', description: '開場護盾 ＋10，每兩次完美詠唱恢復 1 生命', special: true },
+    starpromise: { id: 'starpromise', name: '雙星之約', icon: '✧', description: '奧義傷害 ＋16', special: true }
   });
   NPCS.lumina = { id: 'lumina', name: '星露法師・露米娜', title: '24 歲・觀星研究員', age: 24, sprite: 'lumina', color: '#efb2e3', icon: '✧', companionRole: 'starmage',
     description: '帽緣綴著小月亮的年輕女法師，正尋找被遺忘的星座。她記得每一份心意，也願意陪你踏上長路。', helpDescription: '邀請露米娜同行；定期恢復少量生命，並以星光模仿你的成功施法。',
@@ -163,24 +163,24 @@
     fortune: { id: 'fortune', name: '豐饒星象', description: '敵人生命增加 12%；獲勝額外獲得 12 金幣。', color: '#f4d18c', health: 1.12, gold: 12 }
   };
   var EVENTS = {
-    altar: { id: 'altar', name: '餘火誓壇', color: '#efac80', description: '最後一束星火仍記得戰士的誓言。它願意借出力量，但需要你以生命點燃。', choices: [
-      { id: 'offer', name: '獻出生命', description: '消耗 12 點生命，這趟遠征咒語威力 +3；生命必須高於 12。', hp: 12, power: 3, icon: '✦' },
-      { id: 'warm', name: '靠近餘火', description: '免費恢復 10 點生命，隨後繼續旅程。', heal: 10, icon: '♨' }] },
-    well: { id: 'well', name: '倒映月露的井', color: '#a7dce7', description: '井底映照著一個沒有受傷的你。銀月說，記憶也能讓生命變得更堅韌。', choices: [
-      { id: 'silver', name: '投入 25 金幣', description: '消耗 25 金幣，最大生命 +10，恢復 15 點生命。', gold: 25, maxHp: 10, heal: 15, icon: '☾' },
-      { id: 'drink', name: '飲一口月露', description: '免費恢復 18 點生命。', heal: 18, icon: '◈' }] },
-    cache: { id: 'cache', name: '無主的行囊', color: '#e1c58e', description: '舊行囊裡留著一張字條：「拿走補給的人，請替下一位旅人留下路費。」', choices: [
-      { id: 'supplies', name: '留下 35 金幣', description: '消耗 35 金幣，獲得 2 瓶苔露藥水和 1 枚符文炸彈。', gold: 35, potion: 2, bomb: 1, icon: '▣' },
-      { id: 'coins', name: '拾取散落路費', description: '獲得 12 金幣；金幣遺物加成照常生效。', gainGold: 12, icon: '◆' }] },
-    inscription: { id: 'inscription', name: '逆寫者的石碑', color: '#cbb6ef', description: '石碑上的文字倒著流動。一件遺物被封在句末，等待有人付出解讀的代價。', choices: [
-      { id: 'relic', name: '解讀封印', description: '消耗 40 金幣，獲得碑中尚未擁有的普通遺物。', gold: 40, relic: true, icon: '◇' },
-      { id: 'ink', name: '收集殘墨', description: '免費獲得 1 份專注墨水，可在戰鬥中使用。', focus: 1, icon: '✒' }] },
-    wish: { id: 'wish', name: '墜星許願台', color: '#b4e6c2', description: '流星把願望留下，把答案藏進掌心。交出一份補給，換取走得更遠的力量。', choices: [
-      { id: 'strength', name: '獻上一瓶藥水', description: '消耗 1 瓶苔露藥水，這趟遠征咒語威力 +3。', potionCost: 1, power: 3, icon: '✦' },
-      { id: 'stardust', name: '收集星砂', description: '獲得 12 金幣；金幣遺物加成照常生效。', gainGold: 12, icon: '✧' }] },
-    letter: { id: 'letter', name: '未寄出的星箋', color: '#efbfd8', description: '信封寫著：「如果遇見一位尋找星圖的女孩，請替我告訴她，沿途的花還在等她。」', choices: [
-      { id: 'flower', name: '收藏月露小花', description: '獲得 1 朵月露小花，可在日後相逢時送給露米娜。', gift: 'flower', icon: '❀' },
-      { id: 'parcel', name: '補上 20 金幣郵資', description: '消耗 20 金幣，獲得 1 份蜜星花茶和 1 瓶星砂玻璃瓶。', gold: 20, gift: 'tea', extraGift: 'star', icon: '✉' }] }
+    altar: { id: 'altar', name: '餘火誓壇', color: '#efac80', description: '火願意借你力量，代價是血。', choices: [
+      { id: 'offer', name: '獻出生命', description: '−12 生命，咒語威力 ＋3', hp: 12, power: 3, icon: '✦' },
+      { id: 'warm', name: '靠近餘火', description: '恢復 10 生命', heal: 10, icon: '♨' }] },
+    well: { id: 'well', name: '倒映月露的井', color: '#a7dce7', description: '井底映著一個沒有受傷的你。', choices: [
+      { id: 'silver', name: '投入 25 金幣', description: '生命上限 ＋10，恢復 15 生命', gold: 25, maxHp: 10, heal: 15, icon: '☾' },
+      { id: 'drink', name: '飲一口月露', description: '恢復 18 生命', heal: 18, icon: '◈' }] },
+    cache: { id: 'cache', name: '無主的行囊', color: '#e1c58e', description: '「拿走補給的人，請留下路費。」', choices: [
+      { id: 'supplies', name: '留下 35 金幣', description: '藥水 ×2，炸彈 ×1', gold: 35, potion: 2, bomb: 1, icon: '▣' },
+      { id: 'coins', name: '拾取散落路費', description: '＋12 金幣', gainGold: 12, icon: '◆' }] },
+    inscription: { id: 'inscription', name: '逆寫者的石碑', color: '#cbb6ef', description: '一件遺物被封在句末。', choices: [
+      { id: 'relic', name: '解讀封印', description: '−40 金幣，得到遺物', gold: 40, relic: true, icon: '◇' },
+      { id: 'ink', name: '收集殘墨', description: '靈感墨水 ×1', focus: 1, icon: '✒' }] },
+    wish: { id: 'wish', name: '墜星許願台', color: '#b4e6c2', description: '交出一份補給，換走得更遠的力量。', choices: [
+      { id: 'strength', name: '獻上一瓶藥水', description: '咒語威力 ＋3', potionCost: 1, power: 3, icon: '✦' },
+      { id: 'stardust', name: '收集星砂', description: '＋12 金幣', gainGold: 12, icon: '✧' }] },
+    letter: { id: 'letter', name: '未寄出的星箋', color: '#efbfd8', description: '「請替我告訴她，沿途的花還在等她。」', choices: [
+      { id: 'flower', name: '收藏月露小花', description: '月露小花 ×1，可以送給露米娜', gift: 'flower', icon: '❀' },
+      { id: 'parcel', name: '補上 20 金幣郵資', description: '蜜星花茶 ×1，星砂玻璃瓶 ×1', gold: 20, gift: 'tea', extraGift: 'star', icon: '✉' }] }
   };
   function getEncounterEvent(s) {
     if (!s || s.status !== 'event') return null;
@@ -189,12 +189,12 @@
       var result = copy(choice);
       if (choice.relic) {
         var relic = RELICS[room.relicId];
-        result.description = relic && !has(s, relic.id) ? '消耗 40 金幣，獲得「' + relic.name + '」：' + relic.description : '碑中的遺物已被取走，請收集殘墨或離開。';
+        result.description = relic && !has(s, relic.id) ? '−40 金幣，得到「' + relic.name + '」：' + relic.description : '遺物已被取走';
       }
       return result;
     });
-    if ((hash(String(s.seed)+':seal-find:'+s.encounter)%4)===0) choices.push({ id:'spellbreaker', name:'發現封咒破針', description:'探索裂隙，拾取一枚可打斷 Boss 施法的封咒破針。', icon:'✥' });
-    choices.push({ id: 'leave', name: '繼續旅途', description: '不付出代價，也不領取獎勵，前往下一個節點。', icon: '➜' });
+    if ((hash(String(s.seed)+':seal-find:'+s.encounter)%4)===0) choices.push({ id:'spellbreaker', name:'發現封咒破針', description:'打斷首領，清空飛彈，重擊架勢', icon:'✥' });
+    choices.push({ id: 'leave', name: '繼續旅途', description: '', icon: '➜' });
     return Object.assign({}, definition, { choices: choices });
   }
   function enterEvent(s) {
@@ -211,11 +211,11 @@
     var choice = room.choices.find(function (value) { return value.id === id; });
     if (!choice) return fail('請走近奇遇中的標記作出選擇。');
     var potion = s.inventory.find(function (item) { return item.id === 'potion'; });
-    if (choice.hp && s.player.hp <= choice.hp) return fail('生命必須高於 ' + choice.hp + '，可選擇另一份幫助或離開。');
-    if (choice.gold && s.player.gold < choice.gold) return fail('需要 ' + choice.gold + ' 金幣；目前有 ' + s.player.gold + '。');
-    if (choice.potionCost && (!potion || potion.count < choice.potionCost)) return fail('需要 1 瓶苔露藥水，或改為收集星砂。');
+    if (choice.hp && s.player.hp <= choice.hp) return fail('生命要高於 ' + choice.hp);
+    if (choice.gold && s.player.gold < choice.gold) return fail('還差 ' + (choice.gold - s.player.gold) + ' 金幣');
+    if (choice.potionCost && (!potion || potion.count < choice.potionCost)) return fail('需要 1 瓶藥水');
     var relicId = s.eventRoom && s.eventRoom.relicId;
-    if (choice.relic && (!RELICS[relicId] || RELICS[relicId].special || has(s, relicId))) return fail('碑中沒有尚未擁有的遺物，可以收集殘墨。');
+    if (choice.relic && (!RELICS[relicId] || RELICS[relicId].special || has(s, relicId))) return fail('遺物已被取走');
     if (choice.hp) { s.player.hp -= choice.hp; s.stats.damageTaken += choice.hp; }
     if (choice.gold) s.player.gold -= choice.gold;
     if (choice.potionCost) potion.count -= choice.potionCost;
@@ -230,8 +230,9 @@
       s.relationship = Story.createProfile(s.relationship);
       [choice.gift, choice.extraGift].filter(Boolean).forEach(function (gift) { s.relationship.gifts[gift] = Math.min(999, s.relationship.gifts[gift] + 1); });
     }
-    var description = choice.description + (choice.heal ? ' 實際恢復 ' + healed + ' 點生命。' : '') + (gold ? ' 實際獲得 ' + gold + ' 金幣。' : '');
-    var message = room.name + ' · ' + choice.name + '：' + description;
+    // What really happened, not what was promised: a full heart heals less, and relics change what coins are worth.
+    var got = [choice.relic ? '得到「' + RELICS[relicId].name + '」' : !choice.heal && !gold ? choice.description : '', choice.maxHp ? '生命上限 ＋' + choice.maxHp : '', choice.heal ? '恢復 ' + healed + ' 生命' : '', gold ? '＋' + gold + ' 金幣' : ''].filter(Boolean);
+    var message = choice.id === 'spellbreaker' ? '封咒破針 ×1' : got.join('，') || '繼續旅途';
     s.eventRoom = null;
     nextEncounter(s); event(s, 'event-choice', message);
     return done(message);
@@ -318,15 +319,15 @@
   function getRecruitment(s, id) {
     var npc = NPCS[id];
     if (!npc || !npc.companionRole) return { ok: true, requirement: '' };
-    var requirements = { lantern: '交付 1 瓶苔露藥水', echo: '本趟成功施法至少 10 次', sentinel: '持有古龍鱗片，或本趟擊敗過 1 位首領', lumina: '與露米娜的好感度達到 20' };
+    var requirements = { lantern: '1 瓶藥水', echo: '這趟拼對 10 個字', sentinel: '古龍鱗片，或打贏 1 位首領', lumina: '好感 20' };
     var requirement = requirements[id], members = normalizeCompanions(s), active = members.find(function (c) { return c.id === id; });
-    if (s.fallenCompanions.some(function (c) { return c.id === id; })) return { ok: false, requirement: requirement, reason: '這名旅伴已在本趟遠征陣亡，無法再次招募。' };
-    if (active) return { ok: false, requirement: requirement, reason: '這名夥伴已經與你同行。' };
-    if (members.length >= 4) return { ok: false, requirement: requirement, reason: '隊伍已滿（4 / 4），請先讓一名旅伴返回營地。' };
+    if (s.fallenCompanions.some(function (c) { return c.id === id; })) return { ok: false, requirement: requirement, reason: '這趟已經倒下' };
+    if (active) return { ok: false, requirement: requirement, reason: '已經同行' };
+    if (members.length >= 4) return { ok: false, requirement: requirement, reason: '隊伍已滿（4 / 4）' };
     var eligible = id === 'lantern' ? s.inventory.some(function (i) { return i.id === 'potion' && i.count > 0; })
       : id === 'echo' ? s.stats.correct >= 10 : id === 'sentinel' ? has(s, 'shell') || s.stats.bossesDefeated + (s.stats.npcBossesDefeated || 0) >= 1
       : (s.relationship && s.relationship.affection || 0) >= 20;
-    return { ok: eligible, requirement: requirement, reason: eligible ? '條件已滿足，可以邀請同行。' : '招募條件：' + requirement + '。' };
+    return { ok: eligible, requirement: requirement, reason: eligible ? '可以邀請' : '需要：' + requirement };
   }
   function dismissCompanion(s) {
     if (!getNpc(s)) return fail('請在與旅人交談時調整同行夥伴。');
@@ -334,7 +335,7 @@
     if (!companion) return fail('目前沒有同行夥伴。');
     s.companions.shift();
     if (!s.reserveCompanions.some(function (c) { return c.id === companion.id; })) s.reserveCompanions.push(companion);
-    var message = companion.name + ' 返回營地休息；本趟再次相遇時仍需符合招募條件。';
+    var message = companion.name + ' 回營地休息了';
     event(s, 'companion-dismiss', message); return done(message);
   }
   function event(s, type, message, extra) {
@@ -586,9 +587,9 @@
     s.status = 'reward';
     var available = Object.keys(RELICS).filter(function (id) { return !RELICS[id].special && !has(s, id); });
     var choices = [
-      { id: 'vigor', kind: 'upgrade', name: '生命結晶', icon: '♥', description: '生命上限增加 14，並恢復 28 點生命。' },
-      { id: 'power', kind: 'upgrade', name: '刻印殘頁', icon: '✦', description: '本趟所有咒語威力永久增加 3。' },
-      { id: 'supplies', kind: 'supply', name: '旅行補給', icon: '✚', description: '獲得 1 瓶苔露藥水與 22 金幣。' }
+      { id: 'vigor', kind: 'upgrade', name: '生命結晶', icon: '♥', description: '生命上限 ＋14，恢復 28 生命' },
+      { id: 'power', kind: 'upgrade', name: '刻印殘頁', icon: '✦', description: '咒語威力 ＋3' },
+      { id: 'supplies', kind: 'supply', name: '旅行補給', icon: '✚', description: '藥水 ×1，22 金幣' }
     ];
     var item = pick(s, ['bomb', 'hourglass', 'barrier', 'focus', 'spellbreaker']);
     choices.push({ id: 'item-' + item, kind: 'item', itemId: item, name: ITEMS[item].name + ' × 2', icon: ITEMS[item].icon, description: ITEMS[item].description });
@@ -754,9 +755,9 @@
       if (s.player.gold < 35) return fail('淨化需要 35 金幣。');
       s.player.gold -= 35; s.relics = s.relics.filter(function (r) { return r.id !== curse.id; });
       if (curse.id === 'fracture') { s.player.maxHp += s.fractureHpCost || 24; s.fractureHpCost = 0; }
-      message = '付出 35 金幣，解除「' + curse.name + '」。';
-    } else if (choice === 'rest') { var amount = heal(s, Math.round(s.player.maxHp * 0.48)); var friends = healCompanions(s, .55); message = '星燈照亮傷口，恢復 ' + amount + ' 點生命，同行夥伴恢復 ' + friends + ' 點生命。'; }
-    else { s.player.power += 3; heal(s, 10); message = '磨練完成：咒語威力永久增加 3，並恢復 10 點生命。'; }
+      message = '解除「' + curse.name + '」';
+    } else if (choice === 'rest') { var amount = heal(s, Math.round(s.player.maxHp * 0.48)); var friends = healCompanions(s, .55); message = '恢復 ' + amount + ' 生命' + (friends ? '，旅伴 ' + friends : ''); }
+    else { s.player.power += 3; heal(s, 10); message = '咒語威力 ＋3'; }
     nextEncounter(s); event(s, 'camp', message); return done(message);
   }
   function makeShop(s) {
@@ -768,7 +769,7 @@
     if (available.length) {
       var id = pick(s, available); s.shop.push(Object.assign({}, RELICS[id], { id: 'buy-' + id, relicId: id, kind: 'relic', sold: false }));
     }
-    if (s.path === 2 && (s.boons || []).length) s.shop.push({ id: 'buy-crystal', kind: 'crystal', name: '詞源水晶', icon: '◆', description: '隨機讓一個祝福升一級。', price: 46 + s.region * 8, sold: false });
+    if (s.path === 2 && (s.boons || []).length) s.shop.push({ id: 'buy-crystal', kind: 'crystal', name: '詞源水晶', icon: '◆', description: '隨機一個祝福 ＋1 級', price: 46 + s.region * 8, sold: false });
   }
   function getNpc(s) {
     if (!s || (s.status !== 'shop' && s.status !== 'npc')) return null;
@@ -795,7 +796,7 @@
     profile.gifts[id] -= 1; profile.affection = Math.min(100, profile.affection + gift.affection);
     s.relationship = profile; s.npc.giftsGiven = (s.npc.giftsGiven || 0) + 1;
     var scene = Story.dialogue(s); remember(s, scene.id);
-    var message = '露米娜收下' + gift.name + '：「謝謝你還記得我喜歡這個。」好感度 +' + gift.affection + '。';
+    var message = '「謝謝你還記得我喜歡這個。」好感 ＋' + gift.affection;
     event(s, 'bond-gift', message, { gift: id, affection: profile.affection });
     return done(message);
   }
@@ -855,16 +856,16 @@
       if (npc.id === 'lantern') s.inventory.find(function (i) { return i.id === 'potion'; }).count -= 1;
       s.companions.push({ id: npc.id, npcId: npc.id, name: npc.name, sprite: npc.sprite, color: npc.color, role: npc.companionRole });
       s.reserveCompanions = s.reserveCompanions.filter(function (c) { return c.id !== npc.id; });
-      message = npc.name + ' 加入隊伍（' + s.companions.length + ' / 4）；將依個性自主探索與戰鬥，可能受傷或陣亡。';
-    } else if (npc.id === 'healer') { var healed = heal(s, 45); addItem(s, 'potion'); message = '芙苓包紮了傷口，恢復 ' + healed + ' 點生命，並送你 1 瓶苔露藥水。'; }
-    else if (npc.id === 'smith') { s.player.power += 4; message = '布洛替咒語淬上星鐵：本趟咒語威力永久增加 4。'; }
+      message = npc.name + ' 加入隊伍（' + s.companions.length + ' / 4）';
+    } else if (npc.id === 'healer') { var healed = heal(s, 45); addItem(s, 'potion'); message = '恢復 ' + healed + ' 生命，藥水 ×1'; }
+    else if (npc.id === 'smith') { s.player.power += 4; message = '咒語威力 ＋4'; }
     else if (npc.id === 'cartographer') {
       var options = ['gale', 'chronolens', 'clock', 'starlace', 'frostglass'].filter(function (id) { return !has(s, id); });
-      if (options.length) { var relic = pick(s, options); addRelic(s, relic); message = '墨里從星圖取出「' + RELICS[relic].name + '」，交到你手中。'; }
-      else message = '你已集齊探索遺物，墨里改贈 ' + coins(s, 40) + ' 金幣作為盤纏。';
-    } else { s.player.maxHp += 10; var recovery = heal(s, 20); message = '赫渡點亮歸航燈：生命上限增加 10，恢復 ' + recovery + ' 點生命，獲得 ' + coins(s, 20) + ' 金幣。'; }
+      if (options.length) { var relic = pick(s, options); addRelic(s, relic); message = '得到「' + RELICS[relic].name + '」'; }
+      else message = '遺物已集齊，改得 ' + coins(s, 40) + ' 金幣';
+    } else { s.player.maxHp += 10; var recovery = heal(s, 20); message = '生命上限 ＋10，恢復 ' + recovery + ' 生命，＋' + coins(s, 20) + ' 金幣'; }
     s.npc.helped = true; s.npc.helpMessage = message;
-    event(s, 'npc-help', message + ' 接受善意後，本次邂逅不再能提出挑戰。');
+    event(s, 'npc-help', message);
     return done(message);
   }
   function challengeNpc(s, text) {
@@ -898,7 +899,7 @@
     s.player.gold -= offer.price; offer.sold = true;
     if (offer.kind === 'relic') addRelic(s, offer.relicId); else if (offer.kind === 'crystal') { var grown = boons().crystals(s, function () { return random(s); })[0]; if (grown) { boons().take(s, grown); offer.name = '詞源水晶（' + boons().BOONS[grown.id].zh + ' 升級）'; } } else addItem(s, offer.itemId);
     event(s, 'purchase', '購買' + offer.name + '，花費 ' + offer.price + ' 金幣。');
-    return done('已購買' + offer.name + '。');
+    return done('買下 ' + offer.name);
   }
   function leaveShop(s) {
     if (s.status !== 'shop') return fail('目前不在商店。');
@@ -909,7 +910,7 @@
     var item = s.inventory.find(function (i) { return i.id === id; });
     if (!item || item.count <= 0) return fail('背包裡沒有這件道具。');
     if (id !== 'potion' && s.status !== 'combat') return fail('這件道具只能在戰鬥中使用。');
-    if (id === 'potion' && s.player.hp >= s.player.maxHp) return fail('生命已滿，先保留藥水。');
+    if (id === 'potion' && s.player.hp >= s.player.maxHp) return fail('生命已滿');
     if (id === 'barrier' && s.player.shield >= 90) return fail('護盾已達上限。');
     var message, damage = 0;
     item.count -= 1; s.stats.itemsUsed += 1;
@@ -1000,9 +1001,9 @@
       open = open.filter(function (id) { return !RELICS[id].cursed || (curse++ < 1 && roll() < 0.5); });
       list = open.slice(0, 3).map(function (id) { return Object.assign({}, RELICS[id], { id: 'relic-' + id, kind: 'relic', relicId: id }); });
     } else if (door.kind === 'vigor') {
-      list = [{ id: 'vigor', kind: 'upgrade', name: '生命結晶', icon: '♥', description: '生命上限增加 14，並恢復 28 點生命。' }, { id: 'supplies2', kind: 'supply', name: '苔露藥水 × 2', icon: '✚', description: '獲得 2 瓶苔露藥水。' }, { id: 'power', kind: 'upgrade', name: '刻印殘頁', icon: '✦', description: '本趟所有咒語威力永久增加 3。' }];
-    } else list = [{ id: 'gold', kind: 'gold', name: '金幣', icon: '●', amount: 62 + s.region * 22, description: '獲得 ' + (62 + s.region * 22) + ' 枚金幣。' }];
-    if (!list.length) list = [{ id: 'gold', kind: 'gold', name: '金幣', icon: '●', amount: 70 + s.region * 20, description: '獲得 ' + (70 + s.region * 20) + ' 枚金幣。' }];
+      list = [{ id: 'vigor', kind: 'upgrade', name: '生命結晶', icon: '♥', description: '生命上限 ＋14，恢復 28 生命' }, { id: 'supplies2', kind: 'supply', name: '苔露藥水 × 2', icon: '✚', description: '每瓶恢復 38 生命' }, { id: 'power', kind: 'upgrade', name: '刻印殘頁', icon: '✦', description: '咒語威力 ＋3' }];
+    } else list = [{ id: 'gold', kind: 'gold', name: '金幣', icon: '●', amount: 62 + s.region * 22, description: '＋' + (62 + s.region * 22) + ' 金幣' }];
+    if (!list.length) list = [{ id: 'gold', kind: 'gold', name: '金幣', icon: '●', amount: 70 + s.region * 20, description: '＋' + (70 + s.region * 20) + ' 金幣' }];
     s.rewards = list; s.rewardDoor = door; s.rewardSalt = salt || 0; return list;
   }
   /** The arena reports a victory; loot and the promised cards follow. */
@@ -1018,14 +1019,14 @@
   function rerollCost(s) { return (s.diceUsed || 0) < chart(s, 'dice') ? 0 : 18 + (s.rewardRolls || 0) * 18; }
   function rerollReward(s) {
     if (s.status !== 'reward' || !s.rewardDoor || s.rewardDoor.kind === 'gold' || s.rewardDoor.kind === 'vigor') return fail('這份獎勵不能重新抽選。');
-    var cost = rerollCost(s); if (s.player.gold < cost) return fail('重新抽選需要 ' + cost + ' 金幣。');
+    var cost = rerollCost(s); if (s.player.gold < cost) return fail('重抽要 ' + cost + ' 金幣');
     s.player.gold -= cost; if (cost) s.rewardRolls = (s.rewardRolls || 0) + 1; else s.diceUsed = (s.diceUsed || 0) + 1; offerRewards(s, s.rewardDoor, (s.rewardSalt || 0) + 7); return done('重新抽選了三張牌。');
   }
   function skipReward(s) {
     if (s.status !== 'reward') return fail('現在沒有可選擇的戰利品。');
     var amount = coins(s, 16 + s.region * 5), then = s.rewardDoor && s.rewardDoor.then;
     if (then) { offerRewards(s, then, (s.rewardSalt || 0) + 31); s.rewardRolls = 0; } else { s.rewardDoor = null; nextEncounter(s); }
-    event(s, 'reward', '留下戰利品，換得 ' + amount + ' 金幣。'); return done('換得 ' + amount + ' 金幣。');
+    event(s, 'reward', '留下戰利品，換得 ' + amount + ' 金幣。'); return done('＋' + amount + ' 金幣');
   }
   function spendItem(s, id) {
     var item = s.inventory.find(function (i) { return i.id === id; }); if (!item || item.count <= 0) return fail('背包裡沒有這件道具。');

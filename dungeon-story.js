@@ -6,9 +6,9 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
   var GIFTS = Object.freeze({
-    flower: Object.freeze({ id: 'flower', name: '月露小花', description: '露米娜喜歡夾在觀星筆記裡的小花。', affection: 3 }),
-    tea: Object.freeze({ id: 'tea', name: '蜜星花茶', description: '熬夜觀星後，一杯暖茶讓人安心。', affection: 4 }),
-    star: Object.freeze({ id: 'star', name: '星砂玻璃瓶', description: '盛著微光星砂，像一座隨身的小夜空。', affection: 6 })
+    flower: Object.freeze({ id: 'flower', name: '月露小花', description: '好感 ＋3', affection: 3 }),
+    tea: Object.freeze({ id: 'tea', name: '蜜星花茶', description: '好感 ＋4', affection: 4 }),
+    star: Object.freeze({ id: 'star', name: '星砂玻璃瓶', description: '好感 ＋6', affection: 6 })
   });
   function bounded(value, max) { return Number.isFinite(Number(value)) ? Math.max(0, Math.min(max, Math.floor(Number(value)))) : 0; }
   function createProfile(profile) {

@@ -612,18 +612,18 @@
     nests(b) {
       const spots = [[-360, -120], [360, -60], [0, 220]].map(([x, y]) => b.near(b.room.cx + x, b.room.cy + y, 30, true)); const list = species(b.region);
       for (const p of spots) b.prop('nest', p.x, p.y, { hp: 2, words: 1, level: 1, r: 26, h: 56, tick(B, n, dt) { n.cd = (n.cd === undefined ? 2.2 : n.cd) - dt; if (n.cd <= 0) { n.cd = 7 * B.mode.rest; if (B.foes.filter(f => !f.dead).length < (B.region === 0 ? 3 : B.touch ? 4 : 6) && B.stage === 'fight') { const q = B.near(n.x + B.range(-50, 50), n.y + 46, 18, true); B.spawn(B.pick(list), q.x, q.y, { hp: 0.62, minion: false }); B.emit('nestSpawn', { x: n.x, y: n.y }); } } } });
-      b.waves = [[{ type: b.pick(list) }, { type: b.pick(list) }]]; b.trialState = { id: 'nests', left: () => b.props.filter(p => p.kindId === 'nest' && !p.dead).length, busy: (B, T) => T.left() > 0, label: (B, T) => '詞巢 ' + T.left() };
+      b.waves = [[{ type: b.pick(list) }, { type: b.pick(list) }]]; b.trialState = { id: 'nests', left: () => b.props.filter(p => p.kindId === 'nest' && !p.dead).length, busy: (B, T) => T.left() > 0, label: (B, T) => '打碎詞巢 ' + T.left() };
     },
     guard(b) {
       const q = b.near(b.room.cx, b.room.cy + 30, 30, true), lamp = b.prop('lamp', q.x, q.y, { hp: 100, mute: true, r: 24, h: 74, keep: true }), list = species(b.region); b.guardian = lamp; let cd = 0.4; const total = 30; let t = total;
-      b.trialState = { id: 'guard', lamp, holdWaves: true, busy: () => t > 0, label: () => '星燈 ' + Math.ceil(t) + ' 秒', bar: () => lamp.hp / 100, step(B, T, dt) {
+      b.trialState = { id: 'guard', lamp, holdWaves: true, busy: () => t > 0, label: () => '守住星燈 ' + Math.ceil(t) + ' 秒', bar: () => lamp.hp / 100, step(B, T, dt) {
         if (t <= 0) return; t -= dt; cd -= dt; if (cd <= 0) { cd = Math.max(1.9, 3.4 - B.region * 0.3); if (B.foes.filter(f => !f.dead).length < 7) B.release_([{ type: B.pick(list), hp: 0.7 }]); } for (const f of B.foes) if (!f.dead && f.spawn <= 0 && hypot(f.x - lamp.x, f.y - lamp.y) < f.r + 40) { lamp.hp -= dt * (3.2 + B.region * 0.8); lamp.flash = 0.05; }
         if (lamp.hp <= 0) { lamp.hp = 0; if (!lamp.out) { lamp.out = true; B.guardian = null; B.emit('lampOut', { x: lamp.x, y: lamp.y }); t = 0; } } if (t <= 0) { B.guardian = null; if (!lamp.out) { B.emit('lampSaved', { x: lamp.x, y: lamp.y }); B.bonus = (B.bonus || 0) + 18; for (const f of B.foes) if (!f.dead) B.harm(f, f.hp + 999, { kind: 'light', crit: true }); } } } };
     },
     dark(b) {
       const spots = [[-440, -210], [440, -210], [-440, 250], [440, 250]].map(([x, y]) => b.near(b.room.cx + x, b.room.cy + y, 28, true)); b.darkness = 1;
       for (const p of spots) b.prop('brazier', p.x, p.y, { hp: 1, words: 1, level: 1, r: 20, h: 60, keep: true, onDown(B, n) { n.lit = true; n.deadT = -9999; B.darkness = Math.max(0, B.darkness - 0.25); B.emit('lit', { x: n.x, y: n.y }); for (const f of B.foes) if (!f.dead && hypot(f.x - n.x, f.y - n.y) < 260) { B.harm(f, 14 + B.region * 8, { kind: 'light' }); B.stun(f, 1); } } });
-      b.trialState = { id: 'dark', label: B => '火盆 ' + B.props.filter(p => p.kindId === 'brazier' && p.lit).length + ' / 4' };
+      b.trialState = { id: 'dark', label: B => '點亮火盆 ' + B.props.filter(p => p.kindId === 'brazier' && p.lit).length + ' / 4' };
     },
     tide(b) {
       const c = { x: b.room.cx, y: b.room.cy + 60, r: 250, tx: 0, ty: 0, t: 0 }; b.safe = c; const next = () => { const p = b.spot(200, 420, 60, c); c.tx = p.x; c.ty = p.y; c.t = 0; }; next();
@@ -631,7 +631,7 @@
     },
     captain(b) {
       const list = species(b.region), p = b.near(b.room.cx, b.room.cy - 160, 26, true); b.waves = [[{ type: b.pick(list) }, { type: b.pick(list) }, { type: b.pick(list) }, { type: b.pick(list) }]]; const cap = b.spawn(b.pick(list), p.x, p.y, { elite: true, set: { captain: true }, hp: 0.9 });
-      b.trialState = { id: 'captain', label: () => (cap.dead ? '隊長已倒下' : '隊長仍在'), step(B, T, dt) { if (cap.dead) { if (!T.done) { T.done = true; B.waves.length = 0; for (const f of B.foes) if (!f.dead) { f.weak = 99; B.stun(f, 1.6); } B.emit('rout', {}); } return; } T.k = (T.k || 0) + dt; if (T.k > 5) { T.k = 0; let any = false; for (const f of B.foes) if (!f.dead && f !== cap && f.spawn <= 0) { f.shield = Math.max(f.shield, Math.round(f.maxHp * 0.25)); any = true; } if (any) B.emit('rally', { t: cap }); } } };
+      b.trialState = { id: 'captain', label: () => (cap.dead ? '' : '先打隊長'), step(B, T, dt) { if (cap.dead) { if (!T.done) { T.done = true; B.waves.length = 0; for (const f of B.foes) if (!f.dead) { f.weak = 99; B.stun(f, 1.6); } B.emit('rout', {}); } return; } T.k = (T.k || 0) + dt; if (T.k > 5) { T.k = 0; let any = false; for (const f of B.foes) if (!f.dead && f !== cap && f.spawn <= 0) { f.shield = Math.max(f.shield, Math.round(f.maxHp * 0.25)); any = true; } if (any) B.emit('rally', { t: cap }); } } };
     }
   };
   const BOSS_HP = [1160, 1700, 2520, 3360];

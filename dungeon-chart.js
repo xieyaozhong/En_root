@@ -15,17 +15,17 @@
   /** `at` is the star's place on the drawn chart, in percent. */
   const STARS = [
     { id: 'vigor', name: '星辰體魄', icon: 'heart', max: 5, cost: [40, 80, 140, 220, 320], at: [10, 62], say: '生命上限 {v}', val: l => '＋' + l * 6 },
-    { id: 'ward', name: '晨星護盾', icon: 'shield', max: 3, cost: [50, 110, 200], at: [19, 34], say: '每場戰鬥開場護盾 {v}', val: l => '＋' + l * 5 },
-    { id: 'moss', name: '苔衣', icon: 'heal', max: 3, cost: [60, 130, 230], at: [26, 72], say: '每清空一間房，恢復 {v} 點生命', val: l => l * 2 },
-    { id: 'breath', name: '第二盞燈', icon: 'camp', max: 2, cost: [180, 360], at: [33, 48], say: '每趟一次，倒下時以 {v} 生命重新站起', val: l => [0, 35, 60][l] + '%' },
-    { id: 'stride', name: '第二步', icon: 'dash', max: 1, cost: [280], at: [42, 22], say: '衝刺多一次', val: () => '' },
-    { id: 'intuition', name: '詠唱直覺', icon: 'spell', max: 3, cost: [60, 130, 240], at: [48, 60], say: '完美詠唱的時限 {v}', val: l => '＋' + l * 12 + '%' },
-    { id: 'cadence', name: '致命韻律', icon: 'attack', max: 3, cost: [70, 150, 270], at: [57, 38], say: '完美詠唱的傷害 {v}', val: l => '＋' + l * 10 + '%' },
-    { id: 'ember', name: '奧義餘溫', icon: 'signature', max: 3, cost: [80, 160, 280], at: [63, 74], say: '每場戰鬥開場，奧義至少已充能 {v}', val: l => l * 12 + '%' },
-    { id: 'favor', name: '字根親和', icon: 'star', max: 3, cost: [90, 190, 320], at: [71, 52], say: '祝福是稀有以上的機率 {v}', val: l => '＋' + l * 5 + '%' },
-    { id: 'dice', name: '命運之骰', icon: 'dice', max: 3, cost: [70, 140, 240], at: [79, 26], say: '每趟可以免費重抽獎勵 {v} 次', val: l => l },
+    { id: 'ward', name: '晨星護盾', icon: 'shield', max: 3, cost: [50, 110, 200], at: [19, 34], say: '開場護盾 {v}', val: l => '＋' + l * 5 },
+    { id: 'moss', name: '苔衣', icon: 'heal', max: 3, cost: [60, 130, 230], at: [26, 72], say: '每清空一間房，恢復 {v} 生命', val: l => l * 2 },
+    { id: 'breath', name: '第二盞燈', icon: 'camp', max: 2, cost: [180, 360], at: [33, 48], say: '每趟復活一次，{v} 生命', val: l => [0, 35, 60][l] + '%' },
+    { id: 'stride', name: '第二步', icon: 'dash', max: 1, cost: [280], at: [42, 22], say: '衝刺 ＋1 次', val: () => '' },
+    { id: 'intuition', name: '詠唱直覺', icon: 'spell', max: 3, cost: [60, 130, 240], at: [48, 60], say: '完美時限 {v}', val: l => '＋' + l * 12 + '%' },
+    { id: 'cadence', name: '致命韻律', icon: 'attack', max: 3, cost: [70, 150, 270], at: [57, 38], say: '完美傷害 {v}', val: l => '＋' + l * 10 + '%' },
+    { id: 'ember', name: '奧義餘溫', icon: 'signature', max: 3, cost: [80, 160, 280], at: [63, 74], say: '開場奧義 {v}', val: l => l * 12 + '%' },
+    { id: 'favor', name: '字根親和', icon: 'star', max: 3, cost: [90, 190, 320], at: [71, 52], say: '稀有祝福機率 {v}', val: l => '＋' + l * 5 + '%' },
+    { id: 'dice', name: '命運之骰', icon: 'dice', max: 3, cost: [70, 140, 240], at: [79, 26], say: '每趟免費重抽 {v} 次', val: l => l },
     { id: 'purse', name: '旅費錦囊', icon: 'gold', max: 3, cost: [35, 80, 150], at: [84, 66], say: '起始金幣 {v}', val: l => '＋' + l * 20 },
-    { id: 'tonic', name: '藥師的饋贈', icon: 'potion', max: 2, cost: [90, 220], at: [92, 42], say: '起始多帶 {v} 瓶苔露藥水', val: l => l }
+    { id: 'tonic', name: '藥師的饋贈', icon: 'potion', max: 2, cost: [90, 220], at: [92, 42], say: '起始藥水 {v}', val: l => '＋' + l }
   ];
   const LINES = [['vigor', 'ward'], ['vigor', 'moss'], ['moss', 'breath'], ['ward', 'breath'], ['ward', 'stride'], ['breath', 'intuition'], ['stride', 'cadence'], ['intuition', 'cadence'], ['intuition', 'ember'], ['cadence', 'favor'], ['ember', 'favor'], ['cadence', 'dice'], ['favor', 'purse'], ['dice', 'tonic'], ['purse', 'tonic']];
   const star = id => STARS.find(s => s.id === id);
@@ -41,7 +41,7 @@
   function save(m) { try { root.localStorage.setItem(KEY, JSON.stringify(m)); return true; } catch (e) { return false; } }
   const level = (m, id) => (m && m.levels && m.levels[id]) || 0, cost = (m, id) => { const s = star(id), l = level(m, id); return !s || l >= s.max ? null : s.cost[l]; };
   /** Reads again before spending, so a second tab can never spend the same stardust twice. */
-  function buy(id) { const m = load(), c = cost(m, id); if (c === null) return { ok: false, message: '這顆星已經全亮了。', chart: m }; if (m.stardust < c) return { ok: false, message: `還差 ${c - m.stardust} 星塵。`, chart: m }; m.stardust -= c; m.levels[id] = level(m, id) + 1; return save(m) ? { ok: true, message: star(id).name + ' 亮了一格。', chart: m } : { ok: false, message: '這個瀏覽器不允許儲存，星盤沒有改變。', chart: load() }; }
+  function buy(id) { const m = load(), c = cost(m, id); if (c === null) return { ok: false, message: '已經全亮', chart: m }; if (m.stardust < c) return { ok: false, message: `還差 ${c - m.stardust} 星塵`, chart: m }; m.stardust -= c; m.levels[id] = level(m, id) + 1; return save(m) ? { ok: true, message: star(id).name + ' 亮了一格', chart: m } : { ok: false, message: '這個瀏覽器不允許儲存，星盤沒有改變。', chart: load() }; }
   const affordable = m => STARS.some(s => { const c = cost(m, s.id); return c !== null && c <= m.stardust; });
 
   /** Gives a run that is about to start everything the chart holds. Runs in progress are never touched. */
