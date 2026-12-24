@@ -40,7 +40,12 @@ class Element {
     if (['hidden', 'disabled', 'inert'].includes(name)) this[name] = true;
   }
   getAttribute(name) { return this.attrs[name] ?? null; }
+  hasAttribute(name) { return Object.hasOwn(this.attrs, name); }
+  removeAttribute(name) { delete this.attrs[name]; if (['hidden', 'disabled', 'inert'].includes(name)) this[name] = false; }
   appendChild(child) { child.parentElement = this; this.children.push(child); return child; }
+  append(...children) { children.forEach(child => this.appendChild(child)); }
+  prepend(child) { child.parentElement = this; this.children.unshift(child); }
+  remove() { const list = this.parentElement?.children; if (list) list.splice(list.indexOf(this), 1); this.parentElement = null; }
   before(child) { child.parentElement = this.parentElement; this.parentElement.children.splice(this.parentElement.children.indexOf(this), 0, child); }
   set innerHTML(value) {
     this.children = []; this._text = ''; const stack = [this];
@@ -150,7 +155,10 @@ async function harness(active = null, options = {}) {
   }}:undefined;
   let time = 1, run = active?.run || null, audioScene;
   class Audio {
-    setVolume() {} setScene(scene) { audioScene = scene; } async setEnabled(value) { return value; } sfx(kind) {calls.sounds.push(kind);}
+    setVolume() {} setScene(scene) { audioScene = scene; } async setEnabled(value) { this.on = value; return value; } sfx(kind) {calls.sounds.push(kind);}
+    setMusicEnabled() {} async resumeFromGesture() { return true; } onStatusChange() {}
+    get volume() { return .45; }
+    getStatus() { return {supported:true,running:!!this.on,enabled:!!this.on}; }
     getTrackInfo() {return {name:audioScene?.boss?'Boss '+audioScene.bossId:'Forest',kind:audioScene?.boss?'boss':'exploration'};}
   }
   class Renderer { draw() {} burst() {} }
@@ -163,6 +171,7 @@ async function harness(active = null, options = {}) {
     DungeonEngine: {...Engine, createRun: (card, practice, seed, profile) => run = Engine.createRun(card, practice, 31, profile)}, DungeonStorage: Storage,
     DungeonArena: {...Arena, update: (...args) => { calls.updates++; calls.lastInput={...args[2]}; return Arena.update(...args); },
       cast: (...args) => { calls.castAttempts++; return Arena.cast(...args); }, ensure: next => {run = next; return Arena.ensure(next);}},
+    DungeonBossDisruption: options.disruption ? require('../dungeon-boss-disruption.js') : undefined,
     DungeonStory: Story, DungeonExplore: Explore, DungeonJoystick: Joystick, DungeonChant: Chant, DungeonIcons: Icons,
     DungeonArenaRenderer: Renderer, DungeonAudio: Audio, ENROOT_CARDS: [{word:'robot',zh:'機器人',rarity:'N'}], screen,
     addEventListener: (name, callback) => (listeners.window[name] ||= []).push(callback)
@@ -185,6 +194,7 @@ async function harness(active = null, options = {}) {
   const combat = async (practice = true) => {
     await click(practice ? 'practiceRun' : 'startRun');
     run.floorPlan[run.encounter]={roomId:'spring',layout:0,formation:'balanced',omen:'none'};
+    run.relics.push(Engine.RELICS.thunderstep,Engine.RELICS.chronolens); // dashing and slowed chants are unlocked by relics
     const choice = run.exploration.objects.find(o => o.args[0] === 'battle');
     assert.ok(choice, 'battle door exists');
     run.exploration.player.x=choice.x;run.exploration.player.y=choice.y+50;
@@ -198,7 +208,10 @@ async function harness(active = null, options = {}) {
     fire(el,'pointerup',pointer);fire(el,'click',{...pointer,detail:1});return press;
   };
   const pointer = (id, type, x = 80, y = 80) => {
-    return fire($('moveJoystick'),type,{pointerId:id,pointerType:'touch',button:0,clientX:x,clientY:y});
+    const send=(kind,clientX,clientY)=>fire($('moveJoystick'),kind,{pointerId:id,pointerType:'touch',button:0,clientX,clientY});
+    // The stick's centre floats to wherever the thumb lands, so a push is a press followed by a drag.
+    if(type==='pointerdown' && (x!==80 || y!==80)){const press=send(type,80,80);send('pointermove',x,y);return press;}
+    return send(type,x,y);
   };
   const input = (value, options = {}) => {const el=$('spellInput');el.value=value;return fire(el,'input',{inputType:'insertText',...options});};
   const resize = async (width, coarse = media.coarse) => {
@@ -297,6 +310,7 @@ async function harness(active = null, options = {}) {
   p.focusEnergy=100;
   h.$('spellInput').value = 'invalidspell'; h.$('spellForm').onsubmit({preventDefault(){}});
   assert.equal(h.$('spellInput').readOnly, false); assert.equal(h.$('spellInput').value, 'invalidspell', 'typo preserves correction mode');
+  for(let i=0;i<6;i++)h.tick(.1); // the recoil of a misspelling passes
   p.x = 580; p.y = 280; h.$('spellInput').value = run.spell.word; h.$('spellForm').onsubmit({preventDefault(){}});
   assert.equal(run.arena.casts, 1); assert.equal(h.$('spellInput').readOnly, true); assert.equal(h.doc.activeElement, h.$('arena'), 'successful cast returns to movement');
   assert.equal(h.$('chantQte').hidden,true);assert.equal(h.$('castFeedback').hidden,false);
@@ -318,10 +332,10 @@ async function harness(active = null, options = {}) {
   const stick=h.$('moveJoystick');
   assert.equal(h.pointer(11,'pointerdown').defaultPrevented,true,'joystick owns the touch gesture');
   assert.equal(stick.hasPointerCapture(11),true);
-  h.pointer(11,'pointermove',55,40);const stickStart={x:p.x,y:p.y};h.tick(.05);
+  h.pointer(11,'pointermove',65,56);const stickStart={x:p.x,y:p.y};h.tick(.05);
   assert.ok(p.x<stickStart.x && p.y<stickStart.y,'dragging left and up moves continuously in that direction');
   assert.ok(h.calls.lastInput.x<0 && h.calls.lastInput.y<0 && Math.hypot(h.calls.lastInput.x,h.calls.lastInput.y)<1,'partial drag preserves analog strength');
-  assert.ok(Math.abs(h.calls.lastInput.x/h.calls.lastInput.y-25/40)<1e-8,'drag angle is not limited to eight directions');
+  assert.ok(Math.abs(h.calls.lastInput.x/h.calls.lastInput.y-15/24)<1e-8,'drag angle is not limited to eight directions');
   const heldVector={x:stick.dataset.x,y:stick.dataset.y};
   h.pointer(12,'pointerdown',140,140);h.pointer(12,'pointermove',145,145);h.pointer(12,'pointerup');
   assert.deepEqual({x:stick.dataset.x,y:stick.dataset.y},heldVector,'a second finger cannot steal or release the movement pointer');
@@ -344,8 +358,8 @@ async function harness(active = null, options = {}) {
   await h.click('resumeButton');h.pointer(14,'pointermove',140,80);h.tick(.1);
   assert.equal(p.x,pausedAt.x);assert.equal(p.y,pausedAt.y,'resuming cannot revive an old drag');
   await h.click('chantButton');h.pointer(16,'pointerdown',110,80);h.tick(.05);
-  assert.equal(h.$('chantQte').hidden,true);assert.equal(h.$('spellInput').readOnly,true,'moving the joystick exits chant mode');
-  h.pointer(16,'pointerup');
+  assert.equal(h.$('chantQte').hidden,false);assert.ok(h.calls.lastInput.x>0,'the hero can walk while a chant stays open');
+  h.pointer(16,'pointerup');await h.key('Escape');assert.equal(h.$('chantQte').hidden,true);
   for(const type of ['contextmenu','selectstart','dragstart']) {
     assert.equal(h.fire(stick,type).defaultPrevented,true,type+' is suppressed on the joystick');
     assert.equal(h.fire(h.$('touchDash'),type).defaultPrevented,true,type+' is suppressed on a game control');
@@ -366,16 +380,16 @@ async function harness(active = null, options = {}) {
     next.arena.player.x=target.x;next.arena.player.y=target.y+60;
   }
 
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
   // Exercise the shipping fullscreen handlers against browser success, denial,
   // delayed promises and browser-driven exit, rather than modifying UI state.
   for(const fullscreen of [undefined,'reject']){
     const immersive=await harness(null,{width:390,coarse:false,fullscreen,orientation:true});
     await immersive.click('expandButton');
     assert.equal(immersive.doc.body.classList.contains('immersive-game'),false,'lobby cannot enter gameplay fullscreen');
-    const immersiveRun=await immersive.combat();quietCombat(immersiveRun);
-    await immersive.click('expandButton');
+    const immersiveRun=await immersive.combat();quietCombat(immersiveRun);await settle();
     assert.equal(immersive.doc.fullscreenElement,null);
-    assert.ok(immersive.doc.body.classList.contains('immersive-game'),'unsupported or rejected native fullscreen still offers full-page play');
+    assert.ok(immersive.doc.body.classList.contains('immersive-game'),'touch play opens full-page by itself, even when native fullscreen is unsupported or rejected');
     assert.equal(immersive.$('immersiveTools').hidden,false);
     assert.equal(immersive.$('expandButton').getAttribute('aria-pressed'),'true');
     assert.deepEqual(immersive.calls.orientationLocks,[],'fallback never attempts a native orientation lock');
@@ -400,18 +414,17 @@ async function harness(active = null, options = {}) {
 
   const nativeScreen=await harness(null,{width:390,coarse:false,fullscreen:'native',orientation:true});
   const fullscreenRun=await nativeScreen.combat(false);quietCombat(fullscreenRun);
-  const fullscreenNode=fullscreenRun.encounter;
-  await nativeScreen.click('expandButton');
+  const fullscreenNode=fullscreenRun.encounter;await settle();
   assert.equal(nativeScreen.doc.fullscreenElement,nativeScreen.$('gameSurface'));
   assert.deepEqual(nativeScreen.calls.orientationLocks,['landscape']);
   await nativeScreen.resize(844,false);
   assert.ok(nativeScreen.doc.body.classList.contains('touch-layout'));
-  assert.equal(nativeScreen.$('immersiveSound').getAttribute('aria-pressed'),'false');
+  assert.equal(nativeScreen.$('immersiveSound').getAttribute('aria-pressed'),'true','sound is on once a run starts');
   await nativeScreen.click('immersiveSound');
-  assert.equal(nativeScreen.$('immersiveSound').getAttribute('aria-pressed'),'true');
-  assert.equal(nativeScreen.$('soundButton').getAttribute('aria-pressed'),'true');
-  assert.equal(nativeScreen.$('immersiveSound').getAttribute('aria-label'),'關閉配樂');
+  assert.equal(nativeScreen.$('infoDialog').open,true,'the in-game sound button opens the mixer');
+  nativeScreen.$('infoDialog').close();await nativeScreen.dispatch('window','noop');
   await nativeScreen.click('soundButton');
+  assert.equal(nativeScreen.$('soundButton').getAttribute('aria-pressed'),'false');
   assert.equal(nativeScreen.$('immersiveSound').getAttribute('aria-pressed'),'false','both music buttons share the same state');
   await nativeScreen.click('immersiveExit');
   assert.equal(nativeScreen.doc.fullscreenElement,null);
@@ -434,17 +447,16 @@ async function harness(active = null, options = {}) {
   assert.equal(nativeScreen.calls.consumes,1,'entering, rotating and exiting never consumes another card');
 
   const deniedOrientation=await harness(null,{width:390,fullscreen:'native',orientation:'reject'});
-  await deniedOrientation.combat();await deniedOrientation.click('expandButton');
+  await deniedOrientation.combat();await settle();
   assert.equal(deniedOrientation.doc.fullscreenElement,deniedOrientation.$('gameSurface'),'denied orientation does not cancel usable fullscreen');
   await deniedOrientation.click('immersiveExit');
   assert.equal(deniedOrientation.doc.fullscreenElement,null);assert.equal(deniedOrientation.calls.orientationUnlocks,0);
 
   const delayedScreen=await harness(null,{width:390,fullscreen:'deferred',orientation:true});
   await delayedScreen.combat(false);
-  const entering=delayedScreen.click('expandButton');
   assert.ok(delayedScreen.doc.body.classList.contains('immersive-game'));
   await delayedScreen.click('immersiveExit');
-  delayedScreen.resolveFullscreen();await entering;
+  delayedScreen.resolveFullscreen();await settle();
   assert.equal(delayedScreen.doc.fullscreenElement,null,'a late native grant is dismissed after cancellation');
   assert.equal(delayedScreen.doc.body.classList.contains('immersive-game'),false,'late resolution cannot re-enter immersive play');
   assert.equal(delayedScreen.$('immersiveTools').hidden,true);
@@ -453,10 +465,10 @@ async function harness(active = null, options = {}) {
 
   const delayedOrientation=await harness(null,{width:390,fullscreen:'native',orientation:'deferred'});
   await delayedOrientation.combat();
-  const locking=delayedOrientation.click('expandButton');await new Promise(resolve=>setImmediate(resolve));
+  await settle();
   assert.deepEqual(delayedOrientation.calls.orientationLocks,['landscape']);
   await delayedOrientation.click('immersiveExit');
-  delayedOrientation.resolveOrientation();await locking;
+  delayedOrientation.resolveOrientation();await settle();
   assert.equal(delayedOrientation.calls.orientationUnlocks,1,'a late orientation grant is unlocked after the player exits');
   assert.equal(delayedOrientation.doc.fullscreenElement,null);
   assert.equal(delayedOrientation.doc.body.classList.contains('immersive-game'),false);
@@ -550,7 +562,7 @@ async function harness(active = null, options = {}) {
   assert.equal(mobile.$('touchControls').hidden,false,'the thumb controls remain present while chanting');
   assert.equal(mobileStick.hasPointerCapture(31),true,'chanting preserves the left movement finger');
   const chantAt={x:mobilePlayer.x,y:mobilePlayer.y,energy:mobilePlayer.focusEnergy};mobile.tick(.1);
-  assert.equal(mobilePlayer.x,chantAt.x);assert.equal(mobilePlayer.y,chantAt.y,'focus freezes locomotion while the held gesture remains captured');
+  assert.ok(mobilePlayer.x>chantAt.x,'the left thumb keeps walking while the right thumb chants');
   assert.ok(mobilePlayer.focusEnergy<chantAt.energy);
   const mobileWord=mobileRun.spell.word, chunks=Chant.touchSequence(mobileWord);
   const wrongRune=mobile.$('touchRuneKeys').querySelectorAll('[data-rune]').find(button=>button.dataset.rune!==chunks[0]);
@@ -610,6 +622,7 @@ async function harness(active = null, options = {}) {
   mobile.pointer(35,'pointerdown',120,80);await mobile.resize(430);
   assert.equal(mobileStick.hasPointerCapture(35),false,'resizing within the mobile breakpoint clears old joystick geometry');
   mobile.tick(.05);assert.equal(mobile.calls.lastInput.x,0);
+  await mobile.click('immersiveExit'); // full-page play keeps the touch layout through rotation
   mobile.pointer(36,'pointerdown',120,80);await mobile.resize(1024,false);
   assert.equal(mobileStick.hasPointerCapture(36),false,'changing to desktop releases mobile pointer capture');
   assert.equal(mobile.doc.body.classList.contains('touch-layout'),false);
@@ -658,7 +671,7 @@ async function harness(active = null, options = {}) {
     assert.equal(retry.calls.castAttempts,1);
     assert.equal(retry.$('spellInput').value,readyWord,reason+' failure preserves the fully prepared word');
     assert.equal(retry.doc.body.classList.contains('chanting-mode'),false,reason+' failure returns to movement');
-    assert.equal(retry.$('touchCast').textContent,'施放已備咒語');
+    assert.equal(retry.$('touchCast').textContent,'施放');
     retry.touchTap(staleRune);
     for(let i=0;i<4;i++)retry.tick(.05);
     assert.equal(retry.calls.castAttempts,1,'ready spells do not retry automatically each frame or from stale rune clicks');
@@ -685,6 +698,7 @@ async function harness(active = null, options = {}) {
   function encounter(id){
     const next=Engine.createRun({word:'robot',zh:'機器人',rarity:'N'},false,31);
     next.routes=[{id:id==='merchant'?'shop':'npc-'+id,type:id==='merchant'?'shop':'npc',npcId:id,name:id}];
+    next.stats.correct=10;next.stats.bossesDefeated=1; // enough to satisfy every companion's price
     Engine.chooseRoute(next,next.routes[0].id);
     return {run:next,receipt:{id:'npc-entry',word:'robot'},finished:false};
   }
@@ -748,12 +762,22 @@ async function harness(active = null, options = {}) {
   assert.equal(merchant.audioScene.bossId,'merchant','NPC identity selects an independent score');
   assert.equal(merchant.$('bossName').textContent,Engine.NPCS.merchant.name);
   assert.equal(merchant.$('bossHealthBar').style.width,'100%');
-  await merchant.click('soundButton');
   Engine.damageEnemy(merchant.run,Math.ceil(merchant.run.enemy.maxHp*.51),1);merchant.tick(.1);
   assert.equal(merchant.audioScene.phase,2);assert.equal(merchant.$('bossBanner').dataset.phase,'2');
-  assert.ok(merchant.$('trackCaption').textContent.includes('狂怒變奏'));
+  assert.ok(merchant.$('trackCaption').textContent.includes('Boss merchant'),'the caption names the score that is playing');
   assert.equal(merchant.calls.sounds.filter(s=>s==='bossPhase').length,1);
   merchant.tick(.1);assert.equal(merchant.calls.sounds.filter(s=>s==='bossPhase').length,1,'phase cue fires once');
+
+  // A guardian who falls while the words are veiled must not leave the next room's words blurred.
+  const veiled=await harness(null,{disruption:true});const veiledRun=await veiled.combat();quietCombat(veiledRun);
+  veiledRun.arena.spellDisruption={kind:'veil',remaining:4,duration:4,serial:1};veiled.tick(.1);
+  assert.equal(veiled.$('gameSurface').dataset.spellDisruption,'veil');
+  veiled.$('bossIdentityHint').hidden=false;
+  veiledRun.arena.enemies.forEach((enemy,i)=>{enemy.hp=i?0:1;enemy.alive=!i;enemy.active=true;});veiledRun.enemy.hp=1;nearEnemy(veiledRun);
+  await veiled.click('chantButton');veiled.$('spellInput').value=veiledRun.spell.word;veiled.$('spellForm').onsubmit({preventDefault(){}});
+  assert.equal(veiledRun.status,'reward');veiled.tick(.1);veiled.tick(.1);
+  assert.equal(veiled.$('bossIdentityHint').hidden,true,'a guardian\'s hint never follows the hero into the treasure room');
+  assert.equal(veiled.$('gameSurface').dataset.spellDisruption,'','the veil lifts with the fight');
 
   const helper=await harness(encounter('healer'));await helper.click('continueRun');helper.tick(.1);
   helper.run.player.hp=30;approachObject(helper);

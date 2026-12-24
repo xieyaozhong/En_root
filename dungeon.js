@@ -18,6 +18,24 @@
     if(run)return Engine.BOSSES?.[Engine.getBossId?.(run,region)]?.name || bosses[region];
     return (Engine.BOSS_POOLS?.[region] || []).map(id=>Engine.BOSSES[id].name).join('／') || bosses[region];
   }
+  const sceneLines={route:'命運的岔路，在你眼前展開。',reward:'那些微光，是留給旅人的禮物。',camp:'在火焰熄滅以前，歇息片刻。',shop:'走近商人交談，或前往出口繼續。',npc:'善意與挑戰，都從一句話開始。',event:'每一道星痕，都藏著一份抉擇。',won:'文字的力量，讓世界再次甦醒。',lost:'下一次，你會帶著更多知識回來。'};
+  // Phones have no room for the card beside the stage, so the stage itself says what the hero is standing next to.
+  function sceneCaption(target) {
+    if(!touchLayout || !target)return sceneLines[run.status] || '';
+    return [target.description,['battle','elite'].includes(target.routeType)?floorBrief()?.short:''].filter(Boolean).join('　');
+  }
+  function sceneGuide() {
+    if(run.status==='event'){const scene=Engine.getEncounterEvent(run);return [scene?.name || '星痕奇遇',scene?.description || '走近一個標記作出選擇，也可以從出口離開。'];}
+    return {route:['選一扇門，走向下一段旅程',touchLayout?'走近傳送門，點「互動」進入。':'走近傳送門，按 E 或 Enter 進入。'],shop:['商人正在攤位等你','走近商人交談、購物或輸入挑戰文字；走到出口繼續。'],npc:['路上遇見了一位旅人',(touchLayout?'走近對方，點「互動」交談。':'走近對方按 E 交談。')+'接受幫助，或用指定文字發起挑戰。'],reward:['戰利品就在眼前',(touchLayout?'走近一座祭壇，點「互動」領取；':'走近一座祭壇，按 E 領取；')+'每次只能選一項。'],camp:['星燈照亮了營地','走近營火休息、木偶磨練，或花費 35 金幣淨化一件詛咒；只能選一項。']}[run.status] || ['',''];
+  }
+  let dockGuideKey='';
+  // The dock's free corner between fights: what the hero is standing next to, or what to do here.
+  function paintDockGuide(target) {
+    const plan=target && ['battle','elite'].includes(target.routeType)?floorBrief():null,[title,detail]=sceneGuide();
+    const parts=target?[target.name,target.description,plan?.short]:[title,detail,''],key=parts.join('|'),hint=$('touchChantHint');
+    if(dockGuideKey===key && hint.querySelector('b'))return;
+    dockGuideKey=key;hint.innerHTML=`<b>${esc(parts[0])}</b><span>${esc(parts[1])}</span>${parts[2]?`<small>${esc(parts[2])}</small>`:''}`;
+  }
   function floorBrief() {
     if(!run || run.bondQuest?.active)return null;
     if(run.status==='combat' && run.enemy?.kind==='boss')return null;
@@ -32,7 +50,8 @@
     if(!run)return '';
     const plan=floorBrief(),combat=run.status==='combat',boss=combat && run.enemy?.kind==='boss';
     const detail=boss?run.enemy.description:combat?run.arena?.room?.description:run.status==='event'?Engine.getEncounterEvent(run)?.description:run.status==='route'?plan?.detail:'';
-    return `<div class="expedition-notes"><b>本區封印 · ${esc(guardianName(run.region))}</b>${detail?`<p>${esc(detail)}</p>`:''}${plan && (run.status==='route' || (combat && !boss))?`<small>${esc(plan.short)}</small>`:''}<p class="bond-save-note">${run.randomWorldVersion===1?'本次地形與首領已記入旅圖，接續冒險會沿用相同配置。':'這份冒險沿用出發時的配置；新遠征會隨機產生地形與首領。'}</p></div>`;
+    const guardian=Engine.getBossId?.(run,run.region);
+    return `<div class="expedition-notes">${guardian?face(guardian,'float'):''}<b>本區封印 · ${esc(guardianName(run.region))}</b>${detail?`<p>${esc(detail)}</p>`:''}${plan && (run.status==='route' || (combat && !boss))?`<small>${esc(plan.short)}</small>`:''}<p class="bond-save-note">${run.randomWorldVersion===1?'本次地形與首領已記入旅圖，接續冒險會沿用相同配置。':'這份冒險沿用出發時的配置；新遠征會隨機產生地形與首領。'}</p></div>`;
   }
   const spellTypes = {attack:'攻擊咒', heal:'治癒咒', shield:'護盾咒', signature:'卡片奧義'};
   const icon = name => window.DungeonIcons?.icon(name) || '';
@@ -85,7 +104,12 @@
   function world(){return run?.status==='combat'?run.arena:run?.exploration;}
   function inConversation(){return explorationStatuses.includes(run?.status) && !!run?.exploration?.dialogId;}
 
-  function notify(message, error) { $('feedback').textContent = message || ''; $('feedback').classList.toggle('error', !!error); }
+  function hideGuardianHud(){for(const id of ['bossBanner','bossIdentityHint'])if($(id))$(id).hidden=true;}
+  let noticeUntil=0;
+  function notify(message, error) {
+    $('feedback').textContent = message || ''; $('feedback').classList.toggle('error', !!error);
+    noticeUntil=error?Infinity:performance.now()+4500;$('feedback').classList.remove('is-stale');
+  }
   function tone(kind, options) {
     if(audioEnabled)soundtrack.sfx(kind==='attack'?'cast':kind==='signature'?'signature-cast':kind==='damage'?'hit':kind,options);
   }
@@ -197,7 +221,15 @@
       ctx.restore();
     });
   }
-  function portraitCanvas(id) { return '<canvas class="companion-portrait" data-portrait="'+esc(id)+'" width="46" height="46" aria-hidden="true"></canvas>'; }
+  // Portraits come from the same models as the actors on the field; the painted canvas is only a fallback.
+  function face(id,extra) {
+    const style=window.DungeonModels?.portraitStyle?.(id);
+    return style?'<span class="hd-face '+(extra||'')+'" style="'+esc(style)+'" aria-hidden="true"></span>':'';
+  }
+  function bust(id,name) {
+    return window.DungeonModels?.hasPortrait?.(id)?'<img class="npc-bust hd-bust" src="assets/dungeon/models/bust-'+esc(id)+'.webp?v='+window.DungeonModels.data.v+'" alt="'+esc(name||'')+'" width="128" height="160" decoding="async" onerror="this.remove()">':'';
+  }
+  function portraitCanvas(id) { return face(id,'companion-portrait') || '<canvas class="companion-portrait" data-portrait="'+esc(id)+'" width="46" height="46" aria-hidden="true"></canvas>'; }
   function renderParty() {
     const companions=run?Engine.normalizeCompanions(run):[],fallen=run?.fallenCompanions || [];
     const key=JSON.stringify({party:companions.map(c=>[c.id,c.hp,c.maxHp,c.behavior,c.morale]),dead:fallen.length});
@@ -386,7 +418,8 @@
   }
   function syncBossDisruption() {
     const area=run?.status==='combat'?run.arena:null;
-    if(disruptArea!==area){disruptArea=area;disruptSeen=0;disruptVisual='';}
+    // null, not '': a guardian who falls mid-veil must not leave the next room's words blurred.
+    if(disruptArea!==area){disruptArea=area;disruptSeen=0;disruptVisual=null;}
     const attack=window.DungeonBossDisruption, event=area?.lastDisruption, input=$('spellInput');
     if(event && event.serial && event.serial!==disruptSeen){
       disruptSeen=event.serial;
@@ -436,8 +469,7 @@
     if(!combat){
       touchSpell=null;
       const target=run && explorationStatuses.includes(run.status)?Explore.nearest(run):null;
-      const preview=target && ['battle','elite'].includes(target.routeType)?floorBrief():null;
-      textIfChanged('touchChantHint',run?.status==='event' && target?target.description:preview?preview.short:target?target.name+' · 點互動':'靠近角色或傳送門，再按互動');return;
+      if(run && !inConversation())paintDockGuide(target);else textIfChanged('touchChantHint','靠近角色或傳送門，再按互動');return;
     }
     const input=$('spellInput'),typed=input?.value || '',state=Chant.analyze(spell.word,typed);
     if(touchSpell!==spell.key){
@@ -540,6 +572,7 @@
     document.body.classList.toggle('chanting-mode',combat && chanting);
     document.body.classList.toggle('exploring',explorationStatuses.includes(run?.status));
     $('castFeedback').hidden=!combat || paused || performance.now()>=castFeedbackUntil;
+    if(performance.now()>=noticeUntil && !paused){noticeUntil=Infinity;$('feedback').classList.add('is-stale');}
     $('focusFlag').hidden=true;$('focusAbility').hidden=!combat || !Engine.hasChantSlow(run);$('chantButton').hidden=!combat;$('interactButton').hidden=!active || combat;
     $('chantButton').disabled=paused || window.DungeonBossDisruption?.blocksCast(run) || run?.arena?.player.staggerTime>0 || run?.arena?.introRemaining>0;
     paintTouchSpell();updateQuickPotion();updateBreaker();renderDuelHUD();
@@ -554,7 +587,8 @@
       const target=Explore.nearest(run);
       $('roomBadge').textContent=run.status==='event'?Engine.getEncounterEvent(run)?.name || '星痕奇遇':{route:'命運路口',shop:'遊商驛站',npc:'旅途相逢',camp:'星燈營地',reward:'戰利品祭壇'}[run.status];
       $('roomBadge').title='走近場景中的角色或物件，按 E 互動';
-      $('enemyCount').textContent=inConversation()?'交談中 · Esc 返回':target?'E · '+target.name:'靠近發光物件';
+      $('enemyCount').textContent=inConversation()?(touchLayout?'交談中':'交談中 · Esc 返回'):target?(touchLayout?'':'E · ')+target.name:'靠近發光物件';
+      if(touchLayout)textIfChanged('arenaCaption',inConversation()?'':sceneCaption(target));
       $('interactButton').disabled=!target || inConversation();iconLabel('interactButton','companion',target?'E · 互動':'E · 請先靠近');
       $('touchInteract').disabled=!target || inConversation();iconLabel('touchInteract','companion',target?'互動':'先靠近');
       $('arena').dataset.nearby=target?.id || '';
@@ -609,7 +643,7 @@
   function panel(title, content, extra='') { return `<section class="side-panel ${extra}"><div class="panel-title"><h2>${icon(title==='冒險行囊'?'bag':'spell')}${title}</h2></div>${content}</section>`; }
   function catalogValues(value) { return Array.isArray(value) ? value : Object.values(value || {}); }
   function bondProfile() { return Story.createProfile(run?.relationship || saved?.relationship); }
-  function portrait() { return '<img class="bond-portrait" src="assets/dungeon/lumina-portrait.svg?v=20261028-realtime1" alt="星露法師露米娜，24 歲的星象研究員" width="160" height="180">'; }
+  function portrait() { return '<img class="bond-portrait hd-bust" src="assets/dungeon/models/bust-lumina.webp?v='+(window.DungeonModels?.data.v || '1')+'" onerror="this.onerror=null;this.src=\'assets/dungeon/lumina-portrait.svg\'" alt="星露法師露米娜，24 歲的星象研究員" width="160" height="180">'; }
   function bondMeter(profile) {
     const bond=Story.getBond(profile);
     return `<div class="bond-status"><b>${esc(bond.name)}</b><span>好感 ${profile.affection} / 100</span></div><div class="bond-meter" role="progressbar" aria-label="露米娜好感度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${profile.affection}"><i style="width:${profile.affection}%"></i></div><p class="bond-next">${esc(bond.next)}</p>`;
@@ -661,7 +695,7 @@
     suspendedChantDraft=null;chantTargetRun=null;chantTargetArena=null;chantTargetEncounter=null;chantTargetSpell=null;chantTargetKey='';duelCounter=null;
     chanting=false;clearMovement();document.body.classList.remove('in-run');$('actionPanel').classList.remove('combat-panel','is-chanting');$('actionPanel').inert=false;
     actionSignature = sidebarSignature = logSignature = '';
-    $('pauseButton').hidden = true; $('pauseOverlay').hidden = true; $('bossBanner').hidden = true;
+    $('pauseButton').hidden = true; $('pauseOverlay').hidden = true; hideGuardianHud();
     $('modeLabel').textContent = '以單字喚醒魔法'; $('floorLabel').textContent = '尚未出發'; $('chapterLabel').textContent = 'CHAPTER I'; $('regionLabel').textContent = names[0];
     $('arenaCaption').hidden = false; $('arenaCaption').textContent='✧ 古老的文字，正在等待回聲。'; $('hpText').textContent = '120 / 120'; $('hpBar').style.width = '100%';
     $('shieldText').textContent = '0'; $('goldText').textContent = '0'; $('comboText').textContent = '× 0';
@@ -677,7 +711,7 @@
     bindStoryLinks($('sidebar'));
     if (!collection.ok) notify(collection.error,true);
     const tip=$('sidebar').querySelector('.tip-panel p');
-    if(tip)tip.textContent='紅色標記是即將落下的攻擊。走出範圍或衝刺穿過彈幕，等安全時再按 Enter 詠唱。點上方「配樂」可開啟區域音樂。';
+    if(tip)tip.textContent='紅色標記是即將落下的攻擊。走出範圍或衝刺穿過彈幕，等安全時再'+(touchLayout?'點「詠唱」':'按 Enter 詠唱')+'。點上方「聲音」可開啟區域音樂。';
     if(!active){
       const picker=document.createElement('div');picker.className='difficulty-picker';
       picker.innerHTML=`<label for="difficultySelect">遠征難度</label><select id="difficultySelect"><option value="story">故事 · 空間傷害降低 35%</option><option value="standard">標準 · 完整走位挑戰</option><option value="veteran">試煉 · 更快彈幕與更高傷害</option></select>`;
@@ -781,23 +815,21 @@
     area.classList.toggle('conversation-panel',!!npc);
     if(npc){
       const helped=!!run.npc?.helped,recruitment=Engine.getRecruitment(run,npc.id),companion=run.companions[0];
-      area.innerHTML=`<div class="action-heading"><div><span class="eyebrow">${esc(npc.title || '旅途相逢')}</span><h3>${esc(npc.name)}</h3></div><button id="conversationClose" class="secondary">Esc · 返回走位</button></div><p>${esc(npc.description)}</p>`+
+      area.innerHTML=(npc.id==='lumina'?'':bust(npc.id,npc.name))+`<div class="action-heading"><div><span class="eyebrow">${esc(npc.title || '旅途相逢')}</span><h3>${esc(npc.name)}</h3></div><button id="conversationClose" class="secondary">${touchLayout?'返回走位':'Esc · 返回走位'}</button></div><p>${esc(npc.description)}</p>`+
         (npc.id==='lumina'?bondConversation():'')+
         (run.status==='shop'?`<div class="shop-caption">${run.player.gold} 金幣 · 走到出口可離開商店</div>${choiceMarkup(run.shop || [],'buy')}`:
-        `<div class="npc-help"><b>${npc.companionRole?'冒險隊伍 · 最多四人':'旅人的善意'}</b><p>${esc(npc.helpDescription)}</p>${npc.companionRole?`<p class="recruitment-rule">招募條件：${esc(recruitment.requirement)}<br>${esc(recruitment.reason)}</p>`:''}<button class="primary" data-action="helpNpc" ${helped || !recruitment.ok?'disabled':''}>${helped?'本次幫助已領取':npc.companionRole?'邀請同行':'接受幫助'}</button></div>`)+
+        `<div class="npc-help"><b>${npc.companionRole?'冒險隊伍 · 最多四人':'旅人的善意'}</b><p>${esc(npc.helpDescription)}</p>${npc.companionRole?`<p class="recruitment-rule">招募條件：${esc(recruitment.requirement)}${recruitment.ok?'<br>'+esc(recruitment.reason):''}</p>`:''}<button class="primary" data-action="helpNpc" ${helped || !recruitment.ok?'disabled':''}>${helped?'本次幫助已領取':npc.companionRole?'邀請同行':'接受幫助'}</button></div>`)+
         (companion?`<div class="companion-release"><small>同行 ${run.companions.length} / 4 · ${esc(companion.name)}（先讓這位返回營地）</small><button class="secondary" data-action="dismissCompanion">讓旅伴返回營地</button></div>`:'')+
         (helped?'<p class="npc-peace">已選擇和平相助，這次相逢不再發起挑戰。返回場景後，走到出口繼續。</p>':
-        `<form id="npcChallengeForm" class="npc-challenge" autocomplete="off"><div><b>挑戰 ${esc(npc.name)}</b><p>${esc(npc.challengeDescription || '將立即進入雙階段 Boss 戰；失敗會結束本次冒險。')}</p><p>勝利專屬戰利品：<strong>${esc(npc.lootName)}</strong></p><label for="npcChallengeInput">輸入 <code>${esc(npc.challengeWord)}</code>，向對方宣戰</label></div><div class="challenge-input-row"><input id="npcChallengeInput" name="challenge" aria-label="挑戰文字" placeholder="${esc(npc.challengeWord)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="40"><button type="submit" class="secondary danger">發起 Boss 挑戰</button></div></form>`);
+        `<form id="npcChallengeForm" class="npc-challenge" autocomplete="off"><div><b>挑戰 ${esc(npc.name)}</b><p>${esc(npc.challengeDescription || '將立即進入雙階段 Boss 戰；失敗會結束本次冒險。')}</p><p>勝利專屬戰利品：<strong>${esc(npc.lootName)}</strong></p>${run.companions.some(c=>c.id===npc.id)?`<p class="challenge-warning">${esc(npc.name)}正與你同行；宣戰後會離開隊伍，之後要再次相遇才能重新邀請。</p>`:''}<label for="npcChallengeInput">輸入 <code>${esc(npc.challengeWord)}</code>，向對方宣戰</label></div><div class="challenge-input-row"><input id="npcChallengeInput" name="challenge" aria-label="挑戰文字" placeholder="${esc(npc.challengeWord)}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="40"><button type="submit" class="secondary danger">發起 Boss 挑戰</button></div></form>`);
       $('conversationClose').onclick=closeConversation;bindStoryLinks(area);
       if($('npcChallengeForm'))$('npcChallengeForm').onsubmit=event=>{event.preventDefault();doAction('challengeNpc',$('npcChallengeInput').value);};
     }else{
-      const labels={route:['選一扇門，走向下一段旅程','走近傳送門，按 E 或 Enter 進入。'],shop:['商人正在攤位等你','走近商人交談、購物或輸入挑戰文字；走到出口繼續。'],npc:['路上遇見了一位旅人','走近對方按 E 交談。接受幫助，或用指定文字發起挑戰。'],reward:['戰利品就在眼前','走近一座祭壇，按 E 領取；每次只能選一項。'],camp:['星燈照亮了營地','走近營火休息、木偶磨練，或花費 35 金幣淨化一件詛咒；只能選一項。']};
-      const encounterEvent=Engine.getEncounterEvent(run);
-      const [title,detail]=run.status==='event'?[encounterEvent?.name || '星痕奇遇',encounterEvent?.description || '走近一個標記作出選擇，也可以從出口離開。']:labels[run.status];
+      const [title,detail]=sceneGuide();
       const preview=target && ['battle','elite'].includes(target.routeType)?floorBrief():null;
-      const targetDescription=target?[target.description,preview?.detail].filter(Boolean).join(' '):'WASD／方向鍵移動；持有迅風羽或雷步印才可按 Space 衝刺。手機拖曳搖桿移動，再按互動。';
+      const targetDescription=target?[target.description,preview?.detail].filter(Boolean).join(' '):touchLayout?'拖曳左側搖桿移動，靠近後點「互動」。':'WASD／方向鍵移動；持有迅風羽或雷步印才可按 Space 衝刺。';
       const trophy=run.status==='reward' && run.npc?.defeated ? Engine.RELICS[Engine.NPCS[run.npc.id]?.lootId] : null;
-      area.innerHTML=`<div class="action-heading"><h3>${esc(title)}</h3><span class="pill">走近 · E 互動</span></div><p>${esc(detail)}</p>${trophy?`<div class="special-loot"><span>✦ NPC 專屬遺物 · 已裝備</span><strong>${esc(trophy.name)}</strong><p>${esc(trophy.description)}</p></div>`:''}<div class="nearby-card ${target?'in-range':''}"><span>${target?'◇ 可互動':'↟ 前往場景中的標記'}</span><strong>${esc(target?.name || '移動角色，探索這個房間')}</strong><p>${esc(targetDescription)}</p></div><div class="scene-directory" aria-label="場景中的互動物件">${(scene?.objects || []).map(object=>`<span>${icon(npcIcons[object.npcId] || object.routeType || (object.kind==='reward'?'treasure':object.kind==='exit'?'route':object.kind))}${esc(object.name)}</span>`).join('')}</div>`;
+      area.innerHTML=`<div class="action-heading"><h3>${esc(title)}</h3><span class="pill">${touchLayout?'走近 · 點互動':'走近 · E 互動'}</span></div><p>${esc(detail)}</p>${trophy?`<div class="special-loot"><span>✦ NPC 專屬遺物 · 已裝備</span><strong>${esc(trophy.name)}</strong><p>${esc(trophy.description)}</p></div>`:''}<div class="nearby-card ${target?'in-range':''}"><span>${target?'◇ 可互動':'↟ 前往場景中的標記'}</span><strong>${esc(target?.name || '移動角色，探索這個房間')}</strong><p>${esc(targetDescription)}</p></div><div class="scene-directory" aria-label="場景中的互動物件">${(scene?.objects || []).map(object=>`<span>${icon(npcIcons[object.npcId] || object.routeType || (object.kind==='reward'?'treasure':object.kind==='exit'?'route':object.kind))}${esc(object.name)}</span>`).join('')}</div>`;
     }
   }
   function choiceMarkup(list, method) {
@@ -911,6 +943,7 @@
     $('intentTime').textContent=Math.max(0,ritual?.remaining ?? (action || duel.counter>0?duel.remaining:intent.remaining)).toFixed(1)+' 秒';
     $('intentBar').style.width=Math.max(0,Math.min(100,ritual?ritual.remaining/ritual.duration*100:action || duel.counter>0?duel.progress*100:intent.remaining/intent.duration*100))+'%';
     $('bossBanner').hidden=enemy.kind!=='boss';
+    if(enemy.kind==='boss' && $('bossFace').dataset.face!==(enemy.npcId || enemy.id)){$('bossFace').dataset.face=enemy.npcId || enemy.id;$('bossFace').style.cssText=window.DungeonModels?.portraitStyle?.(enemy.npcId || enemy.id) || 'display:none';}
     $('bossName').textContent=enemy.name;$('bossPhase').textContent=enemy.phase===2?'Ⅱ · 狂怒覺醒':'Ⅰ · 封印守衛';
     const bossIdentity=$('bossIdentityHint'),bossProfile=window.DungeonBossIdentity?.profile(run);
     if(bossIdentity){
@@ -926,7 +959,7 @@
     }
     $('bossHealth').textContent=`${Math.ceil(enemy.hp)} / ${enemy.maxHp}${enemy.shield?' · 護盾 '+enemy.shield:''}`;
     $('bossHealthBar').style.width=Math.max(0,enemy.hp/enemy.maxHp*100)+'%';$('bossBanner').dataset.phase=String(enemy.phase || 1);
-    $('arenaCaption').textContent=enemy.tutorial?(run.arena?.casts>0?'✦ 很好！紅色預警出現時走開，靠近敵人再詠唱。':'✦ 新手引導：WASD 移動 → Enter 詠唱輸入單字 → Enter 施法（詠唱中可用方向鍵走位）'):`敵群生命 ${Math.ceil(enemy.hp)} / ${enemy.maxHp}${enemy.shield?' · 護盾 '+enemy.shield:''} · 咒語鎖定最近的敵人`;
+    $('arenaCaption').textContent=enemy.tutorial?(run.arena?.casts>0?'✦ 很好！紅色預警出現時走開，靠近敵人再詠唱。':(touchLayout?'✦ 新手引導：左手拖曳走位 → 點「詠唱」→ 依序點亮起的符文':'✦ 新手引導：WASD 移動 → Enter 詠唱輸入單字 → Enter 施法（詠唱中可用方向鍵走位）')):'';
     updateArenaHUD();
   }
   function renderVitals() {
@@ -974,7 +1007,7 @@
     $('regionLabel').textContent=run.regionName || names[run.region];
     $('floorLabel').textContent=String(Math.min(Engine.getCampaignLength(run),run.encounter+1)).padStart(2,'0')+' / '+Engine.getCampaignLength(run);
     $('arenaCaption').hidden=false;
-    if(run.status!=='combat') {$('bossBanner').hidden=true;$('arenaCaption').textContent={route:'命運的岔路，在你眼前展開。',reward:'那些微光，是留給旅人的禮物。',camp:'在火焰熄滅以前，歇息片刻。',shop:'走近商人交談，或前往出口繼續。',npc:'善意與挑戰，都從一句話開始。',event:'每一道星痕，都藏著一份抉擇。',won:'文字的力量，讓世界再次甦醒。',lost:'下一次，你會帶著更多知識回來。'}[run.status] || '';}
+    if(run.status!=='combat') {hideGuardianHud();textIfChanged('arenaCaption',sceneCaption(null));}
     $('inventoryButton').hidden=false;
     renderVitals();renderAction();renderSidebar();renderLog();renderParty();renderStory();journey();syncPause();updateArenaHUD();renderBossSpell();syncAudio();presentation();
   }
@@ -1056,17 +1089,32 @@
   }
   function help() {
     if(run){paused=true;syncPause();}
-    openDialog('<h2>移動、閃避、詠唱</h2><ol><li><b>WASD／方向鍵移動：</b>繞過石柱、與近戰敵人保持距離。手機在左側移動區按住並拖曳，搖桿會在指尖附近出現；360 度走位，輕推慢走、推遠加速，放開即停止。</li><li><b>Space 衝刺：</b>沿移動方向快速位移，需先取得迅風羽或雷步印才會解鎖；短暫免疫碰撞傷害，冷卻 1.4 秒；不能穿越牆壁。冷卻即將結束前按下衝刺，可短暫緩衝並在就緒時出手。</li><li><b>Enter 詠唱：</b>敵人保持正常速度，依序輸入戰場提示的字母：下一鍵會亮起，打對變綠、打錯標紅；完成後再按 Enter 施法。施法後自動返回走位，也可按 Esc 取消詠唱。</li><li><b>手機符文施法：</b>點「詠唱」，依亮起的順序點 2～4 組符文，完成自動施放；不會開啟系統鍵盤。左手可持續拖曳搖桿，右手輸入符文，移動詠唱時保有 75% 移速。按衝刺可中斷詠唱並沿搖桿方向閃避，已輸入字母保留；完成施法也不會打斷左手走位。射程外會保留完整咒語，靠近後點「施放已備咒語」。</li><li><b>凝時透鏡：</b>只有持有這件遺物時，詠唱才會消耗專注並放慢敵人。離開詠唱即可恢復專注；專注歸零後恢復即時戰鬥。受擊會短暫硬直並中斷詠唱，隨後有保護時間避免連續受創。命中與受擊都有鏡頭及支援裝置的觸覺回饋，可在聲音設定關閉手機震動。</li><li><b>看清預警：</b>紅色地面標記會在短暫延遲後造成傷害。用走位離開，或衝刺穿過彈幕。</li><li><b>三重封咒：</b>首領蓄力強咒時，點首領提示或按詠唱，連續輸入三組短咒。每組輸入正確便自動確認並接續；手機沿用符文鍵。完成三組會打斷強咒並讓首領失衡，逾時將承受重創。封咒倒數不受詠唱慢時影響；暫停仍會停止倒數。</li><li><b>近戰首領：</b>觀察蓄勢、出手、連段與收招。不要一見抬手就連續衝刺，抓準攻擊命中的時機閃避；首領收招或失衡時再施法反擊。預設詠唱不會減速，只有凝時透鏡可放慢攻勢。沒有衝刺時，請利用移動和地形離開預警範圍。</li><li><b>靠近再施法：</b>咒語自動鎖定射程內最近的敵人；每五次成功施法輪到卡片奧義。</li></ol><h3>18 位 Boss 專屬領域</h3><p>每位 Boss 都有自己的特殊場地與破解方式。荊棘王庭的藤蔓會逐步蔓延，正確施法能清除靠近玩家的藤蔓；千面鏡獸會在四面鏡子間穿梭，出口會先發光約 0.85 秒。記憶系敵人會重放你的舊位置，藥園與月花領域能拾取治癒花。按頁面下方「遺物與魔物圖鑑」可閱讀 18 位角色的詳細打法。</p><h3>高速近戰、廣域法術與法術對決</h3><p>近戰 Boss 會快速貼近玩家，透過清楚的抬手方向與固定的連段套路進行攻擊；必須看準衝刺時機與收招反擊。法術型 Boss 有英文吟唱字符條，會依屬性施展大範圍魔法，包括落星、禁錮、護盾、召喚、回復與推移法術；每次保留可閃避的預警空隙。當你成功施放與 Boss 相同類型（攻擊、護盾、治療、奧義）的法術時，會觸發法術對決；電腦快速按 Space 或 F（3 秒內依難度 8／12／17 次），手機連點中央的「法術對決」按鈕（觸控門檻較低，3.5 秒內 7／10／13 次），倒數前打滿目標次數便能擊破 Boss 並獲得反擊空檔。探索奇遇、戰利品與商店有機會取得封咒破針，Boss 正在施法時可用快捷按鈕立即打斷並創造反擊機會。</p><h3>首領施法干擾與背包</h3><p>部分首領會施展斷字斬、盲頁霧、亂序風或咒語竊取，地面有預警；離開標記範圍或衝刺可躲避。斷字斬會砍掉已輸入的後半段字符；盲頁霧遮蔽未完成的字符；亂序風將文字吹散並推動角色；咒語竊取會短暫封鎖該組咒語，並以回聲攻擊反制，時間結束後原咒語自動歸還。按 B 或點「背包」查看本命卡、裝備遺物和道具，檢視時會暫停戰鬥。</p><h3>走近互動與旅途 NPC</h3><p>探索時用 WASD 或方向鍵走近傳送門、祭壇、營火或 NPC，按 E／Enter 互動；手機點「互動」。商店也要先走近商人才能購物。交談時按 Esc 返回場景，走到出口繼續。</p><p>旅途中可能遇見療癒師、鍛造師、製圖師、擺渡人，以及三位可招募的旅伴：燈旅精靈提供護盾、回聲學徒延遲模仿成功咒語、紙甲衛士主動迎擊。最多可同時招募四位夥伴；每人有不同個性，可能自行探索、走失、撤退、誤傷隊友或陣亡；隊友陣亡後本趟無法再次招募。路米需要交付一瓶藥水；伊可需要本趟成功施法十次；折鋒需要古龍鱗片或擊敗過首領；露米娜需要好感二十。交談時可讓現任旅伴返回營地，再邀請另一位。舊存檔的額外旅伴會留在候補名單，候補不會參戰。交談後可接受一次幫助，或輸入畫面指定文字發起雙階段 Boss 挑戰。商人同樣可被挑戰；NPC 的生命、攻勢和傷害比一般首領更高，擊敗必得專屬遺物。接受幫助後，本次相遇不能再挑戰。</p><h3>詛咒物品</h3><p>咒血棘冠讓傷害增加但治療減半；空鐘契幣提高金幣收益，也提高承受傷害；裂魂星核強化本命咒語，但扣除生命上限。購買及拾取前都會顯示代價。營火可花費 35 金幣解除最先取得的一件詛咒，佔用這次營地選擇。</p><h3>房間與遺物</h3><p>新遠征穿過四個區域、24 個節點，每區第六節點為首領。舊存檔保留原有 12／18 節點進度。新遠征每區從兩位首領中隨機選出一位；一般戰鬥隨機搭配房間、配置與敵群編隊。疾風讓敵人更快但增加金幣，護佑給予開場護盾，豐饒讓敵人更耐打也帶來更多金幣。地形、首領與相逢位置會保存在本次旅圖，讀檔不會重抽。走近戰鬥入口可看本層情報，全螢幕時也可在手札查看。戰利品三選一，移速、連鎖、衝刺與緩速遺物可以搭配。</p><h3>手機橫向全螢幕</h3><p>手機開始或接續冒險時會自動開啟滿版遊玩，請橫放手機。戰場鋪滿畫面，左下是浮動搖桿，右下是施法、閃避與藥水；符文只在詠唱時展開，上方保留暫停、手札、配樂與離開。支援的瀏覽器會進入原生全螢幕並嘗試鎖定橫向，其他瀏覽器使用滿版配置。按「離開」恢復一般版面後，不會自行反覆切回全螢幕；可再點展開圖示進入。</p><h3>配樂、暫停與接續</h3><p>開始或接續冒險時啟動聲音；「聲音設定」可獨立關閉背景配樂並保留戰鬥音效。手機切回遊戲後，點操作鍵或「恢復聲音」即可重新啟動音訊。八位可能遇見的主線 Boss 與九位 NPC 首領各有獨立主題曲，第二階段切換狂怒變奏。登場、攻擊與死亡都有對應特效；系統「減少動畫」設定會抑制震動。按 Esc 暫停；切換分頁也會自動暫停。正式冒險會保存位置與進度，重新整理可接續。</p><h3>星痕奇遇</h3><p>岔路可能出現六種隨機奇遇：餘火誓壇、月露井、無主行囊、逆寫石碑、墜星許願台與未寄星箋。走近物件先看代價和獎勵，再按互動作出選擇；每次只能選一項，也可以從出口直接離開。奇遇與石碑遺物保存在當次進度中，讀檔不重抽。</p><h3>星露法師與羈絆</h3><p>24 歲的露米娜正在尋回失落星圖。戰鬥與寶箱可能獲得禮物，走近她交談、贈禮，每次相逢最多送三件。好感 45 解鎖三幕星約冒險；完成後、好感 75，可主動告白。正式遠征的禮物、好感與回憶會跨局保存，練習模式僅體驗，離開後不累計。星露手札可回看已解鎖的故事。</p><h3>卡片與難度</h3><p>正式入場消耗 1 張收藏卡；練習免費。故事難度降低空間傷害，試煉提高傷害與彈速。失敗不退卡；道具、金幣與遺物只屬於本次冒險。</p>');
+    openDialog('<h2>移動、閃避、詠唱</h2><ol><li><b>WASD／方向鍵移動：</b>繞過石柱、與近戰敵人保持距離。手機在左側移動區按住並拖曳，搖桿會在指尖附近出現；360 度走位，輕推慢走、推遠加速，放開即停止。</li><li><b>Space 衝刺：</b>沿移動方向快速位移，需先取得迅風羽或雷步印才會解鎖；短暫免疫碰撞傷害，冷卻 1.4 秒；不能穿越牆壁。冷卻即將結束前按下衝刺，可短暫緩衝並在就緒時出手。</li><li><b>Enter 詠唱：</b>敵人保持正常速度，依序輸入戰場提示的字母：下一鍵會亮起，打對變綠、打錯標紅；完成後再按 Enter 施法。施法後自動返回走位，也可按 Esc 取消詠唱。</li><li><b>手機符文施法：</b>點「詠唱」，依亮起的順序點 2～4 組符文，完成自動施放；不會開啟系統鍵盤。左手可持續拖曳搖桿，右手輸入符文，移動詠唱時保有 75% 移速。按衝刺可中斷詠唱並沿搖桿方向閃避，已輸入字母保留；完成施法也不會打斷左手走位。射程外會保留完整咒語，靠近後點「施放」。</li><li><b>凝時透鏡：</b>只有持有這件遺物時，詠唱才會消耗專注並放慢敵人。離開詠唱即可恢復專注；專注歸零後恢復即時戰鬥。受擊會短暫硬直並中斷詠唱，隨後有保護時間避免連續受創。命中與受擊都有鏡頭及支援裝置的觸覺回饋，可在聲音設定關閉手機震動。</li><li><b>看清預警：</b>紅色地面標記會在短暫延遲後造成傷害。用走位離開，或衝刺穿過彈幕。</li><li><b>三重封咒：</b>首領蓄力強咒時，點首領提示或按詠唱，連續輸入三組短咒。每組輸入正確便自動確認並接續；手機沿用符文鍵。完成三組會打斷強咒並讓首領失衡，逾時將承受重創。封咒倒數不受詠唱慢時影響；暫停仍會停止倒數。</li><li><b>近戰首領：</b>觀察蓄勢、出手、連段與收招。不要一見抬手就連續衝刺，抓準攻擊命中的時機閃避；首領收招或失衡時再施法反擊。預設詠唱不會減速，只有凝時透鏡可放慢攻勢。沒有衝刺時，請利用移動和地形離開預警範圍。</li><li><b>靠近再施法：</b>咒語自動鎖定射程內最近的敵人；每五次成功施法輪到卡片奧義。</li></ol><h3>18 位 Boss 專屬領域</h3><p>每位 Boss 都有自己的特殊場地與破解方式。荊棘王庭的藤蔓會逐步蔓延，正確施法能清除靠近玩家的藤蔓；千面鏡獸會在四面鏡子間穿梭，出口會先發光約 0.85 秒。記憶系敵人會重放你的舊位置，藥園與月花領域能拾取治癒花。按頁面下方「遺物與魔物圖鑑」可閱讀 18 位角色的詳細打法。</p><h3>高速近戰、廣域法術與法術對決</h3><p>近戰 Boss 會快速貼近玩家，透過清楚的抬手方向與固定的連段套路進行攻擊；必須看準衝刺時機與收招反擊。法術型 Boss 有英文吟唱字符條，會依屬性施展大範圍魔法，包括落星、禁錮、護盾、召喚、回復與推移法術；每次保留可閃避的預警空隙。當你成功施放與 Boss 相同類型（攻擊、護盾、治療、奧義）的法術時，會觸發法術對決；電腦快速按 Space 或 F（3 秒內依難度 8／12／17 次），手機連點中央的「法術對決」按鈕（觸控門檻較低，3.5 秒內 7／10／13 次），倒數前打滿目標次數便能擊破 Boss 並獲得反擊空檔。探索奇遇、戰利品與商店有機會取得封咒破針，Boss 正在施法時可用快捷按鈕立即打斷並創造反擊機會。</p><h3>首領施法干擾與背包</h3><p>部分首領會施展斷字斬、盲頁霧、亂序風或咒語竊取，地面有預警；離開標記範圍或衝刺可躲避。斷字斬會砍掉已輸入的後半段字符；盲頁霧遮蔽未完成的字符；亂序風將文字吹散並推動角色；咒語竊取會短暫封鎖該組咒語，並以回聲攻擊反制，時間結束後原咒語自動歸還。按 B 或點「背包」查看本命卡、裝備遺物和道具，檢視時會暫停戰鬥。</p><h3>走近互動與旅途 NPC</h3><p>探索時用 WASD 或方向鍵走近傳送門、祭壇、營火或 NPC，按 E／Enter 互動；手機點「互動」。商店也要先走近商人才能購物。交談時按 Esc 返回場景，走到出口繼續。</p><p>旅途中可能遇見療癒師、鍛造師、製圖師、擺渡人，以及三位可招募的旅伴：燈旅精靈提供護盾、回聲學徒延遲模仿成功咒語、紙甲衛士主動迎擊。最多可同時招募四位夥伴；每人有不同個性，可能自行探索、走失、撤退、誤傷隊友或陣亡；隊友陣亡後本趟無法再次招募。路米需要交付一瓶藥水；伊可需要本趟成功施法十次；折鋒需要古龍鱗片或擊敗過首領；露米娜需要好感二十。交談時可讓現任旅伴返回營地，再邀請另一位。舊存檔的額外旅伴會留在候補名單，候補不會參戰。交談後可接受一次幫助，或輸入畫面指定文字發起雙階段 Boss 挑戰。商人同樣可被挑戰；NPC 的生命、攻勢和傷害比一般首領更高，擊敗必得專屬遺物。接受幫助後，本次相遇不能再挑戰。</p><h3>詛咒物品</h3><p>咒血棘冠讓傷害增加但治療減半；空鐘契幣提高金幣收益，也提高承受傷害；裂魂星核強化本命咒語，但扣除生命上限。購買及拾取前都會顯示代價。營火可花費 35 金幣解除最先取得的一件詛咒，佔用這次營地選擇。</p><h3>房間與遺物</h3><p>新遠征穿過四個區域、24 個節點，每區第六節點為首領。舊存檔保留原有 12／18 節點進度。新遠征每區從兩位首領中隨機選出一位；一般戰鬥隨機搭配房間、配置與敵群編隊。疾風讓敵人更快但增加金幣，護佑給予開場護盾，豐饒讓敵人更耐打也帶來更多金幣。地形、首領與相逢位置會保存在本次旅圖，讀檔不會重抽。走近戰鬥入口可看本層情報，全螢幕時也可在手札查看。戰利品三選一，移速、連鎖、衝刺與緩速遺物可以搭配。</p><h3>手機橫向全螢幕</h3><p>手機開始或接續冒險時會自動開啟滿版遊玩，請橫放手機。戰場鋪滿畫面，左下是浮動搖桿，右下是施法、閃避與藥水；符文只在詠唱時展開，上方保留暫停、手札、配樂與離開。支援的瀏覽器會進入原生全螢幕並嘗試鎖定橫向，其他瀏覽器使用滿版配置。按「離開」恢復一般版面後，不會自行反覆切回全螢幕；可再點展開圖示進入。</p><h3>配樂、暫停與接續</h3><p>開始或接續冒險時啟動聲音；「聲音設定」可獨立關閉背景配樂並保留戰鬥音效。手機切回遊戲後，點操作鍵或「恢復聲音」即可重新啟動音訊。八位可能遇見的主線 Boss 與九位 NPC 首領各有獨立主題曲，第二階段切換狂怒變奏。登場、攻擊與死亡都有對應特效；系統「減少動畫」設定會抑制震動。按 Esc 暫停；切換分頁也會自動暫停。正式冒險會保存位置與進度，重新整理可接續。</p><h3>星痕奇遇</h3><p>岔路可能出現六種隨機奇遇：餘火誓壇、月露井、無主行囊、逆寫石碑、墜星許願台與未寄星箋。走近物件先看代價和獎勵，再按互動作出選擇；每次只能選一項，也可以從出口直接離開。奇遇與石碑遺物保存在當次進度中，讀檔不重抽。</p><h3>星露法師與羈絆</h3><p>24 歲的露米娜正在尋回失落星圖。戰鬥與寶箱可能獲得禮物，走近她交談、贈禮，每次相逢最多送三件。好感 45 解鎖三幕星約冒險；完成後、好感 75，可主動告白。正式遠征的禮物、好感與回憶會跨局保存，練習模式僅體驗，離開後不累計。星露手札可回看已解鎖的故事。</p><h3>卡片與難度</h3><p>正式入場消耗 1 張收藏卡；練習免費。故事難度降低空間傷害，試煉提高傷害與彈速。失敗不退卡；道具、金幣與遺物只屬於本次冒險。</p>');
   }
+  const BEASTS = [
+    ['slime','墨滴史萊姆','打翻的墨水學會了彈跳。撲過來之前，會先把自己壓扁。'],
+    ['moth','噬字飛蛾','啃食書頁上的字，翅膀上的眼紋是牠吃下的句點。'],
+    ['mushroom','孢子書靈','抱著一本永遠讀不完的書，用孢子當書籤。'],
+    ['wisp','失語月靈','忘了怎麼說話的月光，只剩下冰冷的吐息。'],
+    ['knight','空頁守衛','盔甲裡沒有人，只有一張還沒寫字的誓約。'],
+    ['eye','凝視魔眼','禁書區的管理員，盯住誰就記住誰。'],
+    ['shade','失名幽影','名字被遺忘後留下的輪廓，仍在尋找自己。'],
+    ['golem','黑曜碑衛','刻著舊王咒文的石碑，起身時連地面都會震動。'],
+    ['raven','終章渡鴉','叼走故事的最後一頁，所以沒有人知道結局。'],
+    ['stardust','碎誓星塵','沒有兌現的願望，碎成了會咬人的星星。'],
+    ['starling','月羽星雀','羽毛沾著月光，俯衝時會拖出一道銀線。'],
+    ['astrolabe','失序星儀','指針各走各的，每一圈都預言不同的明天。']
+  ];
   function codex() {
     if(run){paused=true;syncPause();}
     const relics=catalogValues(Engine.RELICS),items=catalogValues(Engine.ITEMS),regions=catalogValues(Engine.REGIONS);
     const bossGuide=regions.map((region,i)=>`<h3>${esc(region.name)} · 每次遇見一位</h3><div class="codex-grid">${(Engine.BOSS_POOLS?.[i] || [region.boss]).map(id=>Engine.BOSSES?.[id]).filter(Boolean).map(boss=>`<div class="codex-item"><b>${esc(boss.name)}</b><p>${esc(boss.description)}</p></div>`).join('')}</div>`).join('');
-    const domainGuide='<h3>18 位 Boss 的專屬場景與破解攻略</h3><p>每位首領都有特殊領域、戰鬥規則、第二階段的變化，以及不同的反制方式。NPC 也能成為雙階段挑戰首領。</p><div class="boss-domain-grid">'+Object.entries(window.DungeonBossIdentity?.PROFILES||{}).map(([id,p])=>'<article class="boss-domain-entry"><h4>'+esc(p.name)+' <span class="role">｜'+esc(p.role)+'</span></h4><p><b>'+esc(p.title)+'：</b>'+esc(p.special)+'</p><p><strong>破解：</strong>'+esc(p.counter)+'</p><p><strong>第二階段：</strong>'+esc(p.phase2)+'</p></article>').join('')+'</div>';
+    const domainGuide='<h3>18 位 Boss 的專屬場景與破解攻略</h3><p>每位首領都有特殊領域、戰鬥規則、第二階段的變化，以及不同的反制方式。NPC 也能成為雙階段挑戰首領。</p><div class="boss-domain-grid">'+Object.entries(window.DungeonBossIdentity?.PROFILES||{}).map(([id,p])=>'<article class="boss-domain-entry">'+face(id,'float')+'<h4>'+esc(p.name)+' <span class="role">｜'+esc(p.role)+'</span></h4><p><b>'+esc(p.title)+'：</b>'+esc(p.special)+'</p><p><strong>破解：</strong>'+esc(p.counter)+'</p><p><strong>第二階段：</strong>'+esc(p.phase2)+'</p></article>').join('')+'</div>';
+    const beastGuide='<h3>沿途的魔物</h3><div class="codex-grid">'+BEASTS.map(([id,name,note])=>'<div class="codex-item">'+face(id,'float')+'<b>'+esc(name)+'</b><p>'+esc(note)+'</p></div>').join('')+'</div>';
     const omenGuide='<h3>本層星象</h3><div class="codex-grid">'+Object.values(Engine.OMENS || {}).map(omen=>`<div class="codex-item"><b>${esc(omen.name)}</b><p>${esc(omen.description)}</p></div>`).join('')+'</div>';
     const eventGuide='<h3>六種星痕奇遇</h3><div class="codex-grid">'+Object.values(Engine.EVENTS).map(room=>`<div class="codex-item"><b>${esc(room.name)}</b><p>${esc(room.description)}</p>${room.choices.map(choice=>`<p><strong>${esc(choice.name)}</strong>：${esc(choice.description)}</p>`).join('')}</div>`).join('')+'</div>';
     const roomGuide='<h3>'+Arena.ROOMS.length+' 種戰鬥房間</h3><div class="room-codex">'+Arena.ROOMS.map(room=>`<div class="codex-item"><b>${esc(room.name)}</b><p>${esc(room.description)}</p></div>`).join('')+'</div>';
-    openDialog(`<h2>地牢見聞錄</h2><p>新遠征為每區選出一位封印守護者；每位都有獨立場地、登場與死亡演出、招式、第二階段與配樂。已開始的舊遠征沿用原本的首領。</p><h3>讀招、閃避與破咒</h3><p>首領血條下方標示蓄勢、出手、收招與反擊窗口。近戰首領會使用有節奏的連段，利用走位離開攻擊軌跡；獲得衝刺遺物後可抓準命中時機閃避，在收招空檔施法。強咒蓄力會改為三重封咒：依序完成畫面的三組短咒可讓首領失衡，倒數結束前未完成則會受到重創。三組封咒共用倒數，不會消耗原本排定的咒語。</p>${bossGuide}${domainGuide}${omenGuide}${roomGuide}${eventGuide}<h3>旅途中的九位角色</h3><div class="codex-grid">${catalogValues(Engine.NPCS).map(npc=>`<div class="codex-item"><b>${esc(npc.name)} · ${esc(npc.title)}</b><p>${esc(npc.helpDescription)}</p><p>挑戰文字：${esc(npc.challengeWord)}<br>特殊戰利品：${esc(npc.lootName)}</p></div>`).join('')}</div><h3>旅途中的遺物</h3><div class="codex-grid">${relics.map(item=>`<div class="codex-item"><b>${esc(item.name)}</b><p>${esc(item.description)}</p></div>`).join('')}</div><h3>消耗道具</h3><div class="codex-grid">${items.map(item=>`<div class="codex-item"><b>${esc(item.name)}</b><p>${esc(item.description)}</p></div>`).join('')}</div>`);
+    openDialog(`<h2>地牢見聞錄</h2><p>新遠征為每區選出一位封印守護者；每位都有獨立場地、登場與死亡演出、招式、第二階段與配樂。已開始的舊遠征沿用原本的首領。</p><h3>讀招、閃避與破咒</h3><p>首領腳下會標示蓄勢、出手、收招與反擊窗口。近戰首領會使用有節奏的連段，利用走位離開攻擊軌跡；獲得衝刺遺物後可抓準命中時機閃避，在收招空檔施法。強咒蓄力會改為三重封咒：依序完成畫面的三組短咒可讓首領失衡，倒數結束前未完成則會受到重創。三組封咒共用倒數，不會消耗原本排定的咒語。</p>${bossGuide}${domainGuide}${beastGuide}${omenGuide}${roomGuide}${eventGuide}<h3>旅途中的九位角色</h3><div class="codex-grid">${catalogValues(Engine.NPCS).map(npc=>`<div class="codex-item">${face(npc.id,'float')}<b>${esc(npc.name)} · ${esc(npc.title)}</b><p>${esc(npc.helpDescription)}</p><p>挑戰文字：${esc(npc.challengeWord)}<br>特殊戰利品：${esc(npc.lootName)}</p></div>`).join('')}</div><h3>旅途中的遺物</h3><div class="codex-grid">${relics.map(item=>`<div class="codex-item"><b>${esc(item.name)}</b><p>${esc(item.description)}</p></div>`).join('')}</div><h3>消耗道具</h3><div class="codex-grid">${items.map(item=>`<div class="codex-item"><b>${esc(item.name)}</b><p>${esc(item.description)}</p></div>`).join('')}</div>`);
   }
   $('pauseButton').onclick=togglePause;$('resumeButton').onclick=togglePause;$('helpButton').onclick=help;$('codexButton').onclick=codex;
   $('closeDialog').onclick=()=>$('infoDialog').close();
@@ -1085,7 +1133,7 @@
     $('audioMusic').onchange=event=>{musicEnabled=event.target.checked;soundtrack.setMusicEnabled(musicEnabled);saveAudioPreferences();void unlockAudio();paintAudioStatus();};
     $('audioVolume').oninput=event=>applyVolume(event.target.value);
     $('qualitySelect').value=qualityMode;
-    $('qualitySelect').onchange=event=>{qualityMode=event.target.value;try{localStorage.setItem('wr_quality',qualityMode);}catch(e){}slowFrames=0;applyQuality();};
+    $('qualitySelect').onchange=event=>{qualityMode=event.target.value;try{localStorage.setItem('wr_quality',qualityMode);}catch(e){}strain=0;calmFrames=0;qualityTier=0;demotions=0;applyQuality();};
     $('audioRetry').onclick=()=>{audioEnabled=true;if(soundtrack.volume===0){$('audioVolume').value='45';applyVolume(45);}saveAudioPreferences();void unlockAudio();paintAudioStatus();};
     $('audioReturn').onclick=()=>{void unlockAudio();$('infoDialog').close();if(resumeAfter && navigable() && !persistenceBroken){paused=false;syncPause();renderSidebar();}returnToArena();};
     paintAudioStatus();
@@ -1263,20 +1311,26 @@
   // Auto quality: sustained slow frames drop particle budgets (renderer/feel
   // read body[data-quality]); manual override via settings or wr_quality.
   let qualityMode='auto';try{qualityMode=localStorage.getItem('wr_quality')||'auto';}catch(e){}
-  let frameEma=16,slowFrames=0,fastFrames=0;
+  // Automatic quality gives way in two steps: first the decorative light and motes, and only if that is not
+  // enough the picture's resolution. A steady 30 fps is a power-saving cap, not a struggling phone, and is left alone.
+  let frameEma=16,frameWobble=0,strain=0,calmFrames=0,qualityTier=0,demotions=0;
   function applyQuality(){
-    const low=qualityMode==='low'||(qualityMode==='auto'&&slowFrames>90);
-    document.body.dataset.quality=low?'low':'high';
+    const tier=qualityMode==='low'?2:qualityMode==='auto'?qualityTier:0;
+    document.body.dataset.quality=tier?'low':'high';document.body.dataset.resolution=tier>1?'low':'high';
+  }
+  function watchPace(ms){
+    frameEma=frameEma*.92+ms*.08;frameWobble=frameWobble*.92+Math.abs(ms-frameEma)*.08;
+    const capped=Math.abs(frameEma-33.4)<2 && frameWobble<3,slow=frameEma>26 && !capped;
+    if(slow){strain++;calmFrames=0;}else{calmFrames++;if(calmFrames%3===0)strain=Math.max(0,strain-1);}
+    if(strain>100 && qualityTier<2){qualityTier++;demotions++;strain=0;applyQuality();}
+    // Each setback makes the next attempt at full quality wait twice as long, so the picture never flickers between the two.
+    else if(qualityTier && calmFrames>600*Math.pow(2,Math.min(5,demotions))){qualityTier=0;calmFrames=0;applyQuality();}
   }
   applyQuality();
   function frame(time) {
     const rawMs=lastTime?time-lastTime:16;
     const delta=lastTime?Math.min(rawMs/1000,.25):0;lastTime=time;
-    if(rawMs>0&&rawMs<250&&!document.hidden){
-      frameEma=frameEma*.92+rawMs*.08;
-      if(frameEma>26){slowFrames++;fastFrames=0;}else if(frameEma<17){fastFrames++;if(fastFrames>600)slowFrames=0;}
-      if(slowFrames===91||fastFrames===601)applyQuality();
-    }
+    if(rawMs>0&&rawMs<250&&!document.hidden)watchPace(rawMs);
     if(navigable() && !paused && !persistenceBroken){
       const before=run.status,dashesBefore=world()?.dashes || 0;
       if(run.status==='combat')Arena.update(run,delta,movementInput());else Explore.update(run,delta,movementInput());

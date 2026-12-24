@@ -15,7 +15,7 @@ class Control {
   }
   addEventListener(type, listener) { this.listeners.set(type, listener); }
   removeEventListener(type, listener) { if (this.listeners.get(type) === listener) this.listeners.delete(type); }
-  getBoundingClientRect() { return this.rect; }
+  getBoundingClientRect() { const r = this.rect; return { ...r, right: r.left + r.width, bottom: r.top + r.height }; }
   setPointerCapture(id) { this.captured = id; }
   releasePointerCapture(id) {
     this.releases.push(id);
@@ -36,42 +36,48 @@ function setup(options = {}) {
 function close(actual, expected, message) { assert.ok(Math.abs(actual - expected) < 1e-10, `${message}: ${actual} != ${expected}`); }
 function zero(joystick) { assert.deepEqual(joystick.getVector(), { x: 0, y: 0 }); }
 
-// The fixed centre, rather than the initial finger position, defines movement.
-const drag = setup();
+// The base floats to wherever the thumb lands, so the first touch never lurches.
+// R is the stick's travel; DEAD is the fraction of it that counts as resting.
+const drag = setup(), R = Math.min(drag.control.rect.width, drag.control.rect.height) * 0.27, DEAD = 0.1, ramp = q => (q - DEAD) / (1 - DEAD);
 assert.equal(drag.control.properties['--stick-x'], '0px');
-assert.equal(drag.control.fire('pointerdown', { clientX: 152 }).prevented, true);
+assert.equal(drag.control.fire('pointerdown').prevented, true);
 assert.equal(drag.control.captured, 1);
 assert.equal(drag.control.classList.contains('active'), true);
-close(drag.joystick.getVector().x, (0.5 - 0.14) / 0.86, 'partial radial movement');
+zero(drag.joystick);
+drag.control.fire('pointermove', { clientX: 120 + R / 2 });
+close(drag.joystick.getVector().x, ramp(0.5), 'partial radial movement');
 assert.equal(drag.joystick.getVector().y, 0);
-assert.equal(drag.control.properties['--stick-x'], '32px');
+close(parseFloat(drag.control.properties['--stick-x']), R / 2, 'thumb is drawn under the finger');
 drag.control.fire('pointermove', { clientX: 520 });
 assert.deepEqual(drag.joystick.getVector(), { x: 1, y: 0 });
-assert.equal(drag.control.properties['--stick-x'], '64px', 'thumb stays inside circular base');
-drag.control.fire('pointermove', { clientX: -100, clientY: -80 });
-close(drag.joystick.getVector().x, -Math.SQRT1_2, 'diagonal x');
-close(drag.joystick.getVector().y, -Math.SQRT1_2, 'diagonal y');
+close(parseFloat(drag.control.properties['--stick-x']), R, 'thumb stays inside circular base');
+assert.ok(parseFloat(drag.control.properties['--stick-base-x']) > 0, 'the base follows a thumb that slides past the rim');
+drag.control.fire('pointermove', { clientX: -400, clientY: -380 });
 close(Math.hypot(drag.joystick.getVector().x, drag.joystick.getVector().y), 1, 'diagonal magnitude');
-close(Math.hypot(parseFloat(drag.control.properties['--stick-x']), parseFloat(drag.control.properties['--stick-y'])), 64, 'circular thumb limit');
+assert.ok(drag.joystick.getVector().x < 0 && drag.joystick.getVector().y < 0, 'reversing direction answers at once');
+close(Math.hypot(parseFloat(drag.control.properties['--stick-x']), parseFloat(drag.control.properties['--stick-y'])), R, 'circular thumb limit');
 const copy = drag.joystick.getVector(); copy.x = 99;
 assert.notEqual(drag.joystick.getVector().x, 99, 'callers cannot mutate held input');
+drag.control.fire('pointerup'); zero(drag.joystick);
+drag.control.releases.length = 0;
 
 // Centre jitter has a true deadzone; immediately outside it begins smoothly.
-drag.control.fire('pointermove', { clientX: 125 });
+drag.control.fire('pointerdown');
+drag.control.fire('pointermove', { clientX: 120 + R * 0.05 });
 zero(drag.joystick);
-drag.control.fire('pointermove', { clientX: 120 + 64 * 0.14 });
+drag.control.fire('pointermove', { clientX: 120 + R * DEAD });
 zero(drag.joystick);
-drag.control.fire('pointermove', { clientX: 120 + 64 * 0.15 });
-close(drag.joystick.getVector().x, 0.01 / 0.86, 'continuous deadzone edge');
+drag.control.fire('pointermove', { clientX: 120 + R * 0.11 });
+close(drag.joystick.getVector().x, ramp(0.11), 'continuous deadzone edge');
 drag.control.fire('pointermove', { clientX: NaN });
-close(drag.joystick.getVector().x, 0.01 / 0.86, 'invalid coordinates ignored');
+close(drag.joystick.getVector().x, ramp(0.11), 'invalid coordinates ignored');
 
 // A second finger cannot steal the stick, move it, or release the first finger.
 drag.control.fire('pointerdown', { pointerId: 2, clientX: -500 });
 drag.control.fire('pointermove', { pointerId: 2, clientX: -500 });
 drag.control.fire('pointerup', { pointerId: 2 });
 assert.equal(drag.control.captured, 1);
-close(drag.joystick.getVector().x, 0.01 / 0.86, 'second finger ignored');
+close(drag.joystick.getVector().x, ramp(0.11), 'second finger ignored');
 assert.equal(drag.control.fire('pointerup').prevented, true);
 zero(drag.joystick);
 assert.deepEqual(drag.control.releases, [1], 'lost capture does not recursively release');
@@ -92,7 +98,8 @@ for (const ending of ['pointercancel', 'lostpointercapture']) {
 }
 
 const reset = setup();
-reset.control.fire('pointerdown', { clientX: 184 });
+reset.control.fire('pointerdown');
+reset.control.fire('pointermove', { clientX: 184 });
 reset.joystick.reset();
 reset.joystick.reset();
 zero(reset.joystick);
@@ -107,7 +114,8 @@ zero(guarded.joystick);
 assert.equal(started, 0);
 assert.equal(guarded.control.captured, null);
 enabled = true;
-guarded.control.fire('pointerdown', { clientX: 184 });
+guarded.control.fire('pointerdown');
+guarded.control.fire('pointermove', { clientX: 184 });
 assert.equal(started, 1);
 assert.equal(guarded.control.captured, 1);
 assert.equal(guarded.joystick.getVector().x, 1);
@@ -127,8 +135,9 @@ for (const type of ['contextmenu', 'selectstart', 'dragstart']) {
 
 const rectangle = setup();
 rectangle.control.rect = { left: 10, top: 30, width: 300, height: 100 };
-rectangle.control.fire('pointerdown', { clientX: 500, clientY: 80 });
-assert.equal(rectangle.control.properties['--stick-x'], '32px', 'radius uses smaller dimension');
+rectangle.control.fire('pointerdown', { clientX: 160, clientY: 80 });
+rectangle.control.fire('pointermove', { clientX: 500, clientY: 80 });
+assert.equal(rectangle.control.properties['--stick-x'], '27px', 'radius uses smaller dimension');
 rectangle.joystick.destroy();
 zero(rectangle.joystick);
 assert.equal(rectangle.control.listeners.size, 0, 'destroy removes every handler');

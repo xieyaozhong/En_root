@@ -1,0 +1,60 @@
+/* Rooms and props. Oblique projection: screen x = X, screen y = Z - Y, so footprints match collision boxes 1:1. */
+typedef struct { V p; float r,i; float c[3]; } Light;
+static Light lights[48]; static int nl=0; static float envAmb[3]={.42f,.46f,.56f}, envKey[3]={.60f,.62f,.62f}, envFill=.20f; static int region_=0; static float envGain=1;
+static void light(float x,float y,float z,float r,float i,uint32_t h){Light*l=&lights[nl++];l->p=v3(x,y,z);l->r=r;l->i=i;l->c[0]=((h>>16)&255)/255.f;l->c[1]=((h>>8)&255)/255.f;l->c[2]=(h&255)/255.f;}
+typedef struct { int mat; float tone; V n; float emis; } Floor;
+static Floor (*floorFn)(float x,float z)=0;
+static int FM[16];
+static float vor(float x,float z,float sx,float sz,float jit,float*id,float*edge){float gx=x/sx,gz=z/sz;int ix=(int)floorf(gx),iz=(int)floorf(gz);float d1=9e9f,d2=9e9f;V b1=v3(0,0,0),b2=b1;int bi=0,bj=0;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){int X=ix+a,Z=iz+b;float px=(X+.5f+((Z&1)?.25f:-.25f)+jit*hash3(X,Z,1)*.5f)*sx,pz=(Z+.5f+jit*hash3(X,Z,2)*.5f)*sz;float dx=x-px,dz=(z-pz)*(sx/sz);float d=dx*dx+dz*dz;if(d<d1){d2=d1;b2=b1;d1=d;b1=v3(px,0,pz);bi=X;bj=Z;}else if(d<d2){d2=d;b2=v3(px,0,pz);}}
+  float ax=b2.x-b1.x,az=(b2.z-b1.z)*(sx/sz);float L=sqrtf(ax*ax+az*az)+1e-4f;float mx=(b1.x+b2.x)*.5f,mz=(b1.z+b2.z)*.5f;*edge=fabsf((x-mx)*ax/L+((z-mz)*(sx/sz))*az/L);*id=hash3(bi,bj,7);return sqrtf(d1);}
+static float brick(float x,float z,float sx,float sz,float*id,float*edge){int row=(int)floorf(z/sz);float X=x+((row&1)?sx*.5f:0)+hash1(row*17)*sx*.18f;int col=(int)floorf(X/sx);float a=X/sx-col,b=z/sz-row;*edge=fminf(fminf(a,1-a)*sx,fminf(b,1-b)*sz);*id=hash3(col,row,11);return b;}
+static float ringd(float x,float z,float cx,float cz,float r){return fabsf(sqrtf((x-cx)*(x-cx)+(z-cz)*(z-cz))-r);}
+static float ngon(float x,float z,float cx,float cz,float r,int n,float rot){float a=atan2f(x-cx,z-cz)+rot,d=sqrtf((x-cx)*(x-cx)+(z-cz)*(z-cz));float s=TAU/n;a=a-s*floorf(a/s+.5f);return d*cosf(a)-r*cosf(s*.5f);}
+static float segd(float x,float z,float ax,float az,float bx,float bz){float px=x-ax,pz=z-az,dx=bx-ax,dz=bz-az;float t=sat((px*dx+pz*dz)/(dx*dx+dz*dz));px-=dx*t;pz-=dz*t;return sqrtf(px*px+pz*pz);}
+static void renderEnv(int w,int h,float ax,float ay,float ppu,int SS,uint8_t*out,int withFloor){
+  V f=nrm(v3(0,-1,-1));GR=ident();GT=v3(0,0,0);V Lk=nrm(v3(-.55f,.74f,-.40f)),Lf=nrm(v3(.25f,.35f,.90f));buildShadow(Lk);float inv=1/ppu;int N=SS*SS;const int TS=8;static int lid[48];memset(out,0,w*h*4);
+  float*Z=malloc(sizeof(float)*w*h);int*G=malloc(sizeof(int)*w*h);float*T=malloc(sizeof(float)*w*h*4);int*Mt=malloc(sizeof(int)*w*h);float*E=malloc(sizeof(float)*w*h);
+  for(int i=0;i<w*h;i++){Z[i]=1e9f;G[i]=-1;Mt[i]=0;}
+  for(int ty=0;ty<h;ty+=TS)for(int tx=0;tx<w;tx+=TS){float cx=(tx+TS*.5f-ax)*inv,cy=(ty+TS*.5f-ay)*inv,hw=TS*.5f*inv;tileL.n=0;aoL.n=0;float tmin=1e9f,tmax=-1e9f;
+    for(int i=0;i<np;i++){V c=P[i].bc;float r=P[i].br+P[i].k*.5f+.6f;float dx=fmaxf(fabsf(c.x-cx)-hw,0),dy=fmaxf(fabsf(c.z-c.y-cy)-hw,0)/1.42f;float d2=dx*dx+dy*dy;if(d2<r*r){tileL.id[tileL.n++]=i;float s=dot(c,f);tmin=fminf(tmin,s-r);tmax=fmaxf(tmax,s+r);}if(d2<(r+11)*(r+11))aoL.id[aoL.n++]=i;}
+    if(!tileL.n&&!withFloor)continue;
+    for(int y=ty;y<ty+TS&&y<h;y++)for(int x=tx;x<tx+TS&&x<w;x++){float acc=0,col[3]={0,0,0};int hits=0;int mm_[16],mg[16];float mt_[16],mz[16],me[16];float mc[16][3];
+      for(int s=0;s<N;s++){float sx=(x+(s%SS+.5f)/SS-ax)*inv,sy=(y+(s/SS+.5f)/SS-ay)*inv;V o=v3(sx,0,sy);float base=dot(o,f);int hit=-1;V p,n;int mat=0;float tadd=0,emis=0;int grp=0;float depth=0;int ok=0;
+        if(tileL.n){float t=tmin-base-1,te=tmax-base+1;if(withFloor&&te>0)te=0.02f;float d=0;for(int i=0;i<110&&t<te;i++){p=add(o,mul(f,t));d=field(&tileL,p,&hit);if(d<.05f)break;t+=fmaxf(d,.06f);}
+          if(d<.10f&&hit>=0&&t<te){p=add(o,mul(f,t));const float e=.12f;float d1=field(&tileL,add(p,v3(e,-e,-e)),0),d2=field(&tileL,add(p,v3(-e,-e,e)),0),d3=field(&tileL,add(p,v3(-e,e,-e)),0),d4=field(&tileL,add(p,v3(e,e,e)),0);n=nrm(v3(d1-d2-d3+d4,-d1-d2+d3+d4,-d1+d2-d3+d4));const Prim*q=&P[hit];mat=texture(q,p,n,q->mat,&tadd);grp=q->grp;depth=t+base;emis=mats[mat].emis;ok=1;}}
+        if(!ok&&withFloor){p=o;Floor F=floorFn(sx,sy);mat=F.mat;tadd=F.tone;n=nrm(F.n);emis=fmaxf(F.emis,mats[mat].emis);grp=-2;depth=base;ok=1;}
+        if(!ok)continue;const Mat*m=&mats[mat];float ao=1;if(aoL.n){float a=0,sc=1;for(int i=0;i<5;i++){float hh=1.0f+i*2.6f;float dd=field(&aoL,add(p,mul(n,hh)),0);a+=fmaxf(hh-dd,0)*sc;sc*=.62f;}ao=cl(1-a*.135f,.10f,1);}
+        float nd=dot(n,Lk);float sh=shadowAt(add(p,mul(n,.7f)));if(region_==0&&withFloor){float qx=p.x+p.y*.6f,qz=p.z-p.y*.4f;float dp=fbm(v3(qx*.013f,17,qz*.017f),3)+.35f*fbm(v3(qx*.05f,18,qz*.05f),2);sh*=.42f+.58f*sm(-.16f,.16f,dp);}float k=sat((nd+.12f)/1.12f)*(.10f+.90f*sh);float sky=.55f+.45f*n.y;float fl=sat(dot(n,Lf))*envFill;V hv=nrm(sub(Lk,f));float sp=m->spec>0?powf(sat(dot(n,hv)),m->shin)*m->spec*sh*.5f:0;float L=0,C[3];for(int c=0;c<3;c++)C[c]=(envAmb[c]*sky*ao+envKey[c]*k*(.5f+.5f*ao)+fl*(.8f+.2f*c*.5f)*ao);
+        for(int l=0;l<nl;l++){V d=sub(lights[l].p,p);float r2=dot(d,d),R=lights[l].r;if(r2>R*R*5)continue;float r=sqrtf(r2);float at=lights[l].i/(1+r2*4.5f/(R*R));at*=sat(1-r/(R*2.2f));float nl2=sat((dot(n,d)/r+.35f)/1.35f);for(int c=0;c<3;c++)C[c]+=lights[l].c[c]*at*nl2*(.35f+.65f*ao);}
+        L=(C[0]*.30f+C[1]*.52f+C[2]*.18f)*envGain;float tone=L*6.2f-.3f+sp*2.6f+tadd+m->lift;if(emis>0){float fc=sat(-dot(n,f));float hot=2.2f+3.3f*fc*fc+.55f*n.y+1.1f*sat(nd);tone=mixf(tone,hot,sat(emis));}float nm=1/fmaxf(L/envGain,.02f);
+        mm_[hits]=mat;mg[hits]=grp;mt_[hits]=tone;mz[hits]=depth;me[hits]=emis;for(int c=0;c<3;c++)mc[hits][c]=emis>.6f?1:mixf(1,cl(C[c]*nm,.25f,2.1f),.92f);hits++;}
+      if(hits*2<N)continue;int bm=-1,bc=0;for(int s=0;s<hits;s++){int c=0;for(int r=0;r<hits;r++)if(mm_[r]==mm_[s])c++;if(c>bc){bc=c;bm=mm_[s];}}
+      int id=y*w+x;float tn=0;for(int c=0;c<3;c++)col[c]=0;E[id]=0;for(int s=0;s<hits;s++)if(mm_[s]==bm){tn+=mt_[s];for(int c=0;c<3;c++)col[c]+=mc[s][c];if(mz[s]<Z[id]){Z[id]=mz[s];G[id]=mg[s];E[id]=me[s];}}Mt[id]=bm;T[id*4]=tn/bc;for(int c=0;c<3;c++)T[id*4+1+c]=col[c]/bc;}}
+  static const int nx[4]={1,-1,0,0},ny[4]={0,0,1,-1};
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){int id=y*w+x;uint8_t*c=out+id*4;if(G[id]==-1){if(withFloor)continue;int best=-1;for(int i=0;i<4;i++){int X=x+nx[i],Y=y+ny[i];if(X<0||Y<0||X>=w||Y>=h)continue;if(G[Y*w+X]!=-1){best=Y*w+X;break;}}if(best>=0){const Mat*m=&mats[Mt[best]];for(int k=0;k<3;k++)c[k]=m->ink[k]*.8f;c[3]=255;}continue;}
+    const Mat*m=&mats[Mt[id]];float edge=0;for(int i=0;i<4;i++){int X=x+nx[i],Y=y+ny[i];if(X<0||Y<0||X>=w||Y>=h)continue;int j=Y*w+X;if(G[j]!=-1&&G[j]!=G[id])edge=fmaxf(edge,Z[id]-Z[j]);}
+    float th=(bayer[(y&3)*4+(x&3)]+.5f)/16.f-.5f;float tn=T[id*4];if(edge>1.6f&&E[id]<.5f)tn-=edge>5?2.6f:1.3f;float q=floorf(tn*2+.5f+th*.75f)*.5f;q=cl(q,0,TONES-1);int i0=(int)q;float fr=q-i0;int i1=i0<TONES-1?i0+1:i0;
+    for(int k=0;k<3;k++){float v=mixf(m->c[i0][k],m->c[i1][k],fr);v*=powf(T[id*4+1+k],.85f);if(tn<0)v*=1+cl(tn,-3,0)*.22f;c[k]=(uint8_t)cl(v,0,255);}c[3]=255;}
+  free(Z);free(G);free(T);free(Mt);free(E);}
+
+/* ================= shared scenery ================= */
+static int E_[40];
+enum { sStone,sStone2,sDark,sTrim,sGold,sGlow,sLeaf,sLeaf2,sBark,sFlame,sWood,sAccent,sMoss,sCloth,sCloth2,sPage,sGlass,sFlower,sFlower2,sIron };
+static void envMats(int rg){region_=rg;nl=0;
+  static const uint32_t pal[4][20]={
+   {0x7a9088,0x64796f,0x3a4b4a,0x93ac94,0xd8b56a,0x8ff5c0,0x4a7f4c,0x7dac58,0x6a4f38,0xffb45e,0x7a5a3a,0xd9c48a,0x557a4c,0x3f7f6a,0x2f5f58,0xe8dcb8,0x9fe8d0,0xffc6da,0xffe9a0,0x5d6b74},
+   {0x686a90,0x505377,0x2a2b48,0x938db4,0xdcb775,0xb79bff,0x6b6fa0,0x8f8cc0,0x5a4152,0xc9b0ff,0x6d4a40,0xe2cd9a,0x565a88,0x6b4ba0,0x453277,0xf0e4c6,0xbcd6ff,0xd9b4ff,0xfff0b8,0x666c8c},
+   {0x73586a,0x594452,0x2f222d,0x9a6f76,0xdca45c,0xff8f7a,0x7a4a55,0xa0606a,0x54383a,0xff9a50,0x5e3c38,0xe9b887,0x6a4450,0x9a2f42,0x661e34,0xead9c0,0xffb8a0,0xff8a90,0xffd2a0,0x5a5562},
+   {0x97a7ba,0x7588a0,0x43546f,0xd2cbbd,0xe6c684,0xbfe8ff,0x5d9a80,0x92c79a,0x7d6a5c,0xffdca0,0x8a7058,0xf0dfb8,0x6fa58c,0xb86f98,0x7c4a7c,0xf4ecd8,0xcdeeff,0xf3b0cc,0xfff2c0,0x8492a2}};
+  const uint32_t*q=pal[rg];for(int i=0;i<20;i++){if(i==sGlow||i==sFlame)E_[i]=glow(q[i],1);else if(i==sGold||i==sIron)E_[i]=metal(q[i]);else if(i==sGlass)E_[i]=gemm(q[i],.4f);else if(i==sFlower||i==sFlower2)E_[i]=glow(q[i],.35f);else E_[i]=cloth(q[i]);}}
+#define S(x) E_[x]
+static void rockp(V c,V r,int m,float n){noisy(ell(c,r,ident(),m),n,.14f);}
+static void block(float x0,float x1,float y0,float y1,float z0,float z1,int m,float r,float bw,float bh,float var){Prim*q=box(v3((x0+x1)*.5f,(y0+y1)*.5f,(z0+z1)*.5f),v3((x1-x0)*.5f,(y1-y0)*.5f,(z1-z0)*.5f),ident(),r,m);if(bw>0)pat(q,9,bw,bh,var,.7f);}
+static void grass(float x,float z,float s,int seed,int m){for(int i=0;i<5;i++){float a=(i-2)*.42f+hash1(seed+i)*.3f;float L=s*(5+3*hash1(seed*3+i)+2);bez(v3(x+i*1.2f*s-2.4f*s,0,z),v3(x+sinf(a)*L*.4f+i*1.2f*s-2.4f*s,L*.7f,z+hash1(seed+i*7)),v3(x+sinf(a)*L*.95f+i*1.2f*s-2.4f*s,L,z+1.5f*hash1(seed+i*5)),.72f*s,.16f,m);}}
+static void glowshroom(float x,float z,float s,int seed){for(int i=0;i<3;i++){float X=x+(i-1)*6.9f*s,Zz=z+2.4f*s*hash1(seed+i),h=s*(7+4*hash1(seed*5+i)),r=s*(i==1?5.6f:4.6f);cyl(v3(X,0,Zz),v3(X+.6f*s,h,Zz),1.5f*s,1.1f*s,.2f,S(sPage));V c=v3(X+.6f*s,h,Zz);Prim*q=ell(c,v3(r,r*.86f,r*.95f),ident(),S(sCloth));cut(q,v3(0,-1,0),.3f*s);torus(add(c,v3(0,-.2f*s,0)),r*.93f,.75f*s,ident(),S(sGlow));for(int k=0;k<4;k++){float a=k*1.55f+seed+i*.7f,rr=k?r*.58f:0;ell(add(c,v3(sinf(a)*rr,r*(k?.62f:.82f),cosf(a)*rr*.9f)),v3(r*.20f,r*.13f,r*.19f),ident(),S(sGlow));}}light(x,8*s,z+4,30*s,.55f,0x8ff5c0);}
+static void foliage(V c,float s,int seed){for(int i=0;i<5;i++){float a=i*TAU/5+seed;float r=s*(i?.62f:0);V p=add(c,v3(sinf(a)*r,hash1(seed+i)*s*.18f,cosf(a)*r*.7f));noisy(ell(p,v3(s*.62f,s*.50f,s*.58f),ident(),i%3==1?S(sLeaf2):S(sLeaf)),s*.20f,2.6f/s);}}
+static void torchw(float x,float y,float z){/* wall sconce whose flame sits at the renderer's animated flame */V b=v3(x,y,z);cap(add(b,v3(0,-12,-3)),add(b,v3(0,-6,4)),1.5f,1.5f,S(sIron));cyl(add(b,v3(0,-6.5f,4)),add(b,v3(0,-1.0f,4)),3.0f,5.4f,.5f,S(sIron));torus(add(b,v3(0,-1.0f,4)),5.4f,1.0f,ident(),S(sGold));ell(add(b,v3(0,0,4)),v3(4.2f,1.4f,4.2f),ident(),S(sFlame));for(int s=-1;s<=1;s+=2)bez(add(b,v3(s*5,-1.5f,4)),add(b,v3(s*8.5f,1,4)),add(b,v3(s*7.4f,6,4)),1.0f,.3f,S(sGold));}
+static void brazier(float x,float z,float h){cyl(v3(x,0,z),v3(x,2.5f,z),7.5f,6.8f,.5f,S(sDark));cyl(v3(x,2,z),v3(x,h-7,z),2.6f,2.0f,.4f,S(sIron));for(int i=0;i<3;i++)torus(v3(x,h*(.25f+.22f*i),z),2.9f,.7f,ident(),S(sGold));cyl(v3(x,h-8,z),v3(x,h-1,z),3.4f,7.4f,.6f,S(sIron));torus(v3(x,h-1,z),7.4f,1.2f,ident(),S(sGold));ell(v3(x,h-.4f,z),v3(6.0f,1.6f,6.0f),ident(),S(sFlame));}
+static void column(float x,float z,float w,float h,int fl){block(x-w*.72f,x+w*.72f,0,h*.09f,z-w*.72f,z+w*.72f,S(sStone2),1.0f,0,0,0);block(x-w*.60f,x+w*.60f,h*.09f,h*.15f,z-w*.60f,z+w*.60f,S(sTrim),.8f,0,0,0);Prim*q=cyl(v3(x,h*.14f,z),v3(x,h*.86f,z),w*.46f,w*.42f,.6f,S(sStone));(void)q;for(int i=0;i<8;i++){float a=i*TAU/8+.2f;if(cosf(a)<-.4f)continue;cap(v3(x+sinf(a)*w*.44f,h*.17f,z+cosf(a)*w*.44f),v3(x+sinf(a)*w*.40f,h*.83f,z+cosf(a)*w*.40f),w*.055f,w*.05f,S(sTrim));}torus(v3(x,h*.18f,z),w*.47f,w*.07f,ident(),S(sGold));torus(v3(x,h*.83f,z),w*.44f,w*.07f,ident(),S(sGold));block(x-w*.58f,x+w*.58f,h*.86f,h*.93f,z-w*.58f,z+w*.58f,S(sTrim),.8f,0,0,0);block(x-w*.72f,x+w*.72f,h*.93f,h,z-w*.72f,z+w*.72f,S(sStone),1.2f,0,0,0);
+  if(w>25){torus(v3(x,h+.1f,z),w*.40f,1.0f,ident(),S(sGold));if(!(fl&1))for(int i=0;i<4;i++)gem(v3(x+(i%2?1:-1)*w*.52f,h+.4f,z+(i/2?1:-1)*w*.52f),v3(2.6f,1.2f,2.6f),ident(),S(sGold));}
+  if(fl&1){for(int i=0;i<5;i++){float a=i*1.3f+x;V t=v3(x+sinf(a)*w*.55f,h,z+cosf(a)*w*.55f);noisy(ell(t,v3(w*.30f,w*.16f,w*.28f),ident(),i&1?S(sMoss):S(sLeaf)),w*.09f,.3f);V e=v3(t.x+sinf(a)*2,h*(.42f+.12f*hash1(i+(int)x)),z+w*.60f);if(cosf(a)>-.3f)bez(t,v3(t.x+sinf(a)*3,h*.85f,z+w*.80f),e,1.0f,.5f,S(sLeaf));}}}

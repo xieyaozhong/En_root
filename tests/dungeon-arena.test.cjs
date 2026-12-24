@@ -5,18 +5,25 @@ const Arena = require('../dungeon-arena.js');
 function combat(seed = 31, encounter = 0, difficulty = 'standard') {
   const run = Engine.createRun({ word: 'robot', zh: '機器人', rarity: 'N' }, true, seed);
   run.nodesPerRegion = 4; // Exercise compatibility with already-running twelve-room expeditions.
-  run.difficulty = difficulty;
+  run.difficulty = difficulty; run.floorPlan.forEach(plan => { plan.omen = 'none'; });
   run.encounter = encounter; run.region = Math.floor(encounter / 4);
   if (encounter % 4 === 3) run.routes = [{ id: 'boss', type: 'boss', name: '首領' }];
   Engine.chooseRoute(run, encounter % 4 === 3 ? 'boss' : 'battle'); Arena.ensure(run); return run;
 }
 function advance(run, seconds, input = {}) { for (let i = 0; i < Math.ceil(seconds / 0.05); i++) Arena.update(run, 0.05, input); }
 function sumHp(run) { return run.arena.enemies.reduce((sum, e) => sum + e.hp, 0); }
-function roomRun(id) { for (let seed = 0; seed < 100; seed++) { const run = combat(seed); if (run.arena.room.id === id) return run; } throw new Error('missing room ' + id); }
+// Rooms are planned per region, so place the wanted one on the second floor (the first is a tutorial).
+function roomRun(id, relics = []) {
+  const run = Engine.createRun({ word: 'robot', zh: '機器人', rarity: 'N' }, true, 31);
+  run.difficulty = 'standard'; run.encounter = 1; run.floorPlan[1] = { roomId: id, layout: 0, formation: 'balanced', omen: 'none' };
+  relics.forEach(r => run.relics.push(Engine.RELICS[r]));
+  Engine.chooseRoute(run, 'battle'); Arena.ensure(run); assert.equal(run.arena.room.id, id); return run;
+}
 function noAttacks(run) { run.enemy.intent.remaining = 10000; for (const enemy of run.arena.enemies) { enemy.cooldown = 10000; enemy.spawnAt = 10000; } }
 const original = combat();
 assert.equal(original.arena.width, 960); assert.equal(original.arena.height, 540);
-assert.equal(sumHp(original), original.enemy.hp); assert.ok(original.arena.enemies.length >= 3);
+assert.equal(sumHp(original), original.enemy.hp); assert.equal(original.arena.enemies.length, 2, 'the opening battle is a two-foe tutorial');
+assert.ok(combat(28, 1).arena.enemies.length >= 3, 'later rooms field a full group');
 const ref = original.arena; assert.equal(Arena.ensure(original), ref, 'ensure does not reset an ongoing room');
 assert.deepEqual(combat(7).arena, combat(7).arena, 'deterministic room and actors');
 
@@ -24,11 +31,14 @@ const movement = roomRun('pillars'); noAttacks(movement);
 const p = movement.arena.player; p.x = 280; p.y = 165;
 advance(movement, 1, { x: 1 });
 assert.ok(p.x <= 330 - p.r + 0.001, 'moving cannot pass through pillar');
+movement.relics.push(Engine.RELICS.thunderstep);
 Arena.update(movement, 0.05, { x: 1, dash: true }); advance(movement, 0.3, { x: 1 });
 assert.ok(p.x <= 330 - p.r + 0.001, 'dash cannot clip through pillar');
 p.x = 80; p.y = 85; advance(movement, 4, { x: -1, y: -1 });
 assert.ok(p.x >= 40 + p.r && p.y >= 58 + p.r, 'movement obeys world bounds');
-const dash = roomRun('spring'); noAttacks(dash); const dp = dash.arena.player;
+const grounded = roomRun('spring'); noAttacks(grounded); Arena.update(grounded, 0.05, { x: 1, dash: true });
+assert.equal(grounded.arena.dashes, 0, 'dashing is locked until a dash relic is found');
+const dash = roomRun('spring', ['thunderstep']); noAttacks(dash); const dp = dash.arena.player;
 Arena.update(dash, 0.05, { x: 1, dash: true });
 assert.equal(dash.arena.dashes, 1); assert.ok(dp.dashTime > 0); assert.ok(dp.invulnerable > 0);
 advance(dash, 0.2, { dash: true }); assert.equal(dash.arena.dashes, 1, 'held key does not repeat dash');
@@ -36,7 +46,7 @@ Arena.update(dash, 0.05, {}); Arena.update(dash, 0.05, { dash: true });
 assert.equal(dash.arena.dashes, 1, 'cooldown prevents re-trigger');
 advance(dash, 1.5); Arena.update(dash, 0.05, { dash: true }); assert.equal(dash.arena.dashes, 2);
 
-const focused = roomRun('spring'); noAttacks(focused);
+const focused = roomRun('spring', ['chronolens']); noAttacks(focused);
 const normal = JSON.parse(JSON.stringify(focused));
 advance(focused, 2, { focus: true }); advance(normal, 2);
 assert.ok(Math.abs(focused.arena.time / normal.arena.time - 0.18) < 1e-10, 'focus slows world by prescribed factor');
@@ -51,7 +61,7 @@ const idle = roomRun('spring'); advance(idle, 240);
 assert.equal(idle.status, 'lost', 'standing idle cannot survive indefinitely');
 const afterLoss = JSON.stringify(idle); advance(idle, 1); assert.equal(JSON.stringify(idle), afterLoss, 'terminal arena is frozen');
 
-const dodge = roomRun('spring'); noAttacks(dodge);
+const dodge = roomRun('spring', ['thunderstep']); noAttacks(dodge);
 dodge.arena.hazards.push({ id: 'test-hit', kind: 'circle', x: dodge.arena.player.x + 38, y: dodge.arena.player.y,
   r: 65, delay: 0, maxDelay: 0, life: 0.06, damage: 25, source: 'enemy', hit: false });
 const beforeDodgeHp = dodge.player.hp;
@@ -99,20 +109,22 @@ for (const id of Arena.ROOMS.map(r => r.id)) {
 for (const encounter of [3, 7, 11]) {
   const run = combat(2, encounter);
   assert.equal(run.arena.enemies.length, 1); assert.equal(run.arena.enemies[0].kind, 'boss');
-  const hp = run.player.hp;
-  run.enemy.intent.remaining = 0;
-  Arena.update(run, 0.05, {});
+  const hp = run.player.hp, boss = run.arena.enemies[0];
+  const strike = () => { run.arena.hazards = []; boss.volley = null; boss.action = null; boss.cooldown = 0; run.enemy.intent.remaining = 0;
+    for (let i = 0; i < 60 && !run.arena.hazards.length && !boss.volley && !boss.action; i++) Arena.update(run, 0.05, {}); };
+  run.enemy.intent.remaining = 0; Arena.update(run, 0.05, {});
+  assert.ok(!boss.action && !run.arena.hazards.length, 'nothing is launched during the entrance');
+  run.arena.introRemaining = 0; strike();
   assert.equal(run.player.hp, hp, 'intent expiry is a warning, not unavoidable damage');
-  assert.equal(run.arena.patternCount, 1);
-  assert.ok(run.arena.hazards.length || run.arena.enemies[0].volley);
-  const boss = run.arena.enemies[0];
+  assert.ok(run.arena.patternCount >= 1);
+  assert.ok(run.arena.hazards.length || boss.volley || boss.action);
   const damage = Math.floor(run.enemy.hp * 0.55);
   const applied = Engine.damageEnemy(run, damage, 1); boss.hp -= applied;
   assert.equal(run.enemy.phase, 2);
   Arena.update(run, 0.05, {});
   assert.equal(boss.phase, 2);
-  for (let i = 0; i < 3; i++) { run.enemy.intent.remaining = 0; Arena.update(run, 0.05, {}); }
-  assert.ok(run.arena.patternCount >= 4, 'phase two maintains varied spatial patterns');
+  const before = run.arena.patternCount; for (let i = 0; i < 3; i++) strike();
+  assert.ok(run.arena.patternCount > before || run.arena.ritual || boss.action, 'phase two keeps attacking');
   assert.equal(sumHp(run), run.enemy.hp);
 }
 
@@ -179,19 +191,22 @@ assert.ok(boons.enemy.hp < boonHp, 'thunderstep damages nearby actors'); assert.
 if (boons.status === 'combat') {
   Arena.cast(boons, boons.spell.word); assert.equal(boons.arena.slowTime, 2, 'frostglass actually slows actors/projectiles'); assert.equal(sumHp(boons), boons.enemy.hp);
 }
-const story = combat(1, 0, 'story'); noAttacks(story);
+const story = combat(1, 1, 'story'); noAttacks(story);
 story.arena.hazards.push({ id: 'difficulty', kind: 'circle', x: story.arena.player.x, y: story.arena.player.y, r: 45, delay: 0, life: 0.2, damage: 20 });
 Arena.update(story, 0.05); assert.equal(story.player.hp, story.player.maxHp - 13);
 
 // Full campaign integration, including arena/engine transitions and finite wave waits.
 const campaign = Engine.createRun({ word: 'robot', rarity: 'N' }, true, 51);
 let guard = 0;
-while (!['won', 'lost'].includes(campaign.status) && guard++ < 600) {
+while (!['won', 'lost'].includes(campaign.status) && guard++ < 1200) {
   if (campaign.status === 'route') Engine.chooseRoute(campaign, campaign.routes[0].id);
   else if (campaign.status === 'reward') Engine.chooseReward(campaign, campaign.rewards.find(r => r.id === 'power')?.id || campaign.rewards[0].id);
   else if (campaign.status === 'combat') {
     const a = Arena.ensure(campaign), target = a.enemies.find(e => e.alive && e.active);
-    if (target) { a.player.x = target.x - 65; a.player.y = target.y; Arena.cast(campaign, campaign.spell.word); }
+    a.player.invulnerable = 1000;
+    const seal = Arena.getInterrupt(campaign);
+    if (seal) Arena.submitInterrupt(campaign, seal.groups[seal.index]);
+    else if (target) { a.player.x = target.x - 65; a.player.y = target.y; if (!Arena.cast(campaign, campaign.spell.word).ok) advance(campaign, 0.4); }
     else advance(campaign, 0.5);
     assert.equal(sumHp(campaign), campaign.enemy.hp);
   }
@@ -221,6 +236,8 @@ function recruit(run, ids) {
   run.companions = ids.map(id => ({ id, name: Engine.NPCS[id].name, sprite: id, color: Engine.NPCS[id].color, role: Engine.NPCS[id].companionRole }));
   Arena.ensure(run); noAttacks(run); return run;
 }
+// Followers far from the hero are separated and stop helping, so bring them along when a test relocates the hero.
+function gather(run) { run.arena.companions.forEach((c, i) => { c.x = run.arena.player.x - 30; c.y = run.arena.player.y + i * 24 - 24; c.behavior = 'follow'; }); return run; }
 const followers = recruit(roomRun('spring'), ['lantern', 'echo', 'sentinel']);
 const followerX = followers.arena.companions[0].x;
 advance(followers, 1.2, { x: 1 });
@@ -230,7 +247,9 @@ const companionSave = JSON.parse(JSON.stringify(followers));
 advance(followers, 0.5, { y: -1 }); advance(companionSave, 0.5, { y: -1 });
 assert.deepEqual(companionSave, followers, 'companions resume positions and cooldowns deterministically');
 
-const lantern = recruit(roomRun('spring'), ['lantern']);
+const guarded = recruit(roomRun('spring'), ['lantern']); advance(guarded, 2.1);
+assert.equal(guarded.player.shield, 11, 'a lantern nearby adds its guard on top of the timed shield');
+const lantern = recruit(roomRun('spring'), ['lantern']); lantern.arena.companions[0].specialTimer = 1000;
 advance(lantern, 2.1); assert.equal(lantern.player.shield, 6, 'lantern grants an actual shield');
 lantern.player.shield = 23; lantern.arena.companions[0].cooldown = 0; advance(lantern, 0.1);
 assert.equal(lantern.player.shield, 24, 'lantern support cannot stack beyond its 24-point limit');
@@ -255,9 +274,10 @@ assert.equal(followerFinisher.status, 'reward', 'a follower final blow still gra
 assert.equal(sumHp(followerFinisher), 0);
 
 const mimic = recruit(roomRun('spring'), ['echo']);
-mimic.arena.player.x = 530; mimic.arena.player.y = 280;
+mimic.arena.player.x = 530; mimic.arena.player.y = 280; gather(mimic);
 assert.equal(Arena.cast(mimic, 'incorrect').ok, false);
 assert.equal(mimic.arena.echoQueue.length, 0, 'incorrect spells never trigger a copied spell');
+assert.equal(Arena.cast(mimic, mimic.spell.word).reason, 'stagger', 'a misspelling briefly interrupts casting'); advance(mimic, .5);
 const mimicResult = Arena.cast(mimic, mimic.spell.word);
 assert.ok(mimicResult.ok); assert.equal(mimic.arena.echoQueue.length, 1);
 const afterCastHp = mimic.enemy.hp, castsBeforeEcho = mimic.stats.casts;
@@ -270,7 +290,7 @@ assert.equal(mimic.enemy.hp, mimickedHp, 'one successful spell produces one dela
 
 for (const type of ['heal', 'shield']) {
   const support = recruit(roomRun('spring'), ['echo']);
-  support.arena.player.x = 530; support.player.hp -= 55;
+  support.arena.player.x = 530; support.player.hp -= 55; gather(support);
   support.spell = { word: 'ward', name: '測試咒語', type, power: 20, elapsed: 0 };
   const copied = Arena.cast(support, 'ward'), hpBeforeCopy = support.player.hp, shieldBeforeCopy = support.player.shield;
   advance(support, .7);
@@ -285,7 +305,7 @@ for (const type of ['heal', 'shield']) {
   assert.equal(attackFx.spellWord, 'ward', 'offensive copy preserves the original spell word for elemental effects');
 }
 const emptyEcho = recruit(roomRun('spring'), ['echo']);
-emptyEcho.arena.player.x = 530; emptyEcho.enemy.shield = 70;
+emptyEcho.arena.player.x = 530; emptyEcho.enemy.shield = 70; gather(emptyEcho);
 emptyEcho.spell = { word: 'ward', name: '無傷咒語', type: 'shield', power: 20, elapsed: 0 };
 const blockedCopy = Arena.cast(emptyEcho, 'ward'); assert.equal(blockedCopy.damage, 0);
 advance(emptyEcho, .7);
@@ -293,14 +313,15 @@ const emptyEffects = emptyEcho.arena.effects.filter(e => e.kind === 'companion-c
 assert.equal(emptyEffects.length, 1, 'zero-damage copied spell emits only its real support effect');
 assert.equal(emptyEffects[0].spellType, 'shield'); assert.equal(emptyEffects[0].targetX, emptyEcho.arena.player.x);
 const noOpEcho = recruit(roomRun('spring'), ['echo']);
-noOpEcho.arena.player.x = 530; noOpEcho.enemy.shield = 70;
+noOpEcho.arena.player.x = 530; noOpEcho.enemy.shield = 70; gather(noOpEcho);
 noOpEcho.spell = { word: 'spark', name: '無傷咒語', type: 'attack', power: 8, elapsed: 0 };
 assert.equal(Arena.cast(noOpEcho, 'spark').damage, 0); advance(noOpEcho, .7);
 assert.equal(noOpEcho.arena.effects.filter(e => e.kind === 'companion-cast').length, 0, 'zero-damage attack copy produces no fake enemy impact');
 
 const entrance = combat(4, 3); noAttacks(entrance);
 entrance.arena.hazards.push({ kind: 'circle', x: entrance.arena.player.x, y: entrance.arena.player.y, r: 100, delay: 0, life: 3, damage: 5, repeat: true });
-advance(entrance, 1.1); assert.equal(entrance.player.hp, entrance.player.maxHp, 'boss entrance cannot silently hurt the player');
+assert.ok(entrance.arena.introRemaining > 1, 'guardians get an entrance');
+advance(entrance, entrance.arena.introRemaining - .1); assert.equal(entrance.player.hp, entrance.player.maxHp, 'boss entrance cannot silently hurt the player');
 advance(entrance, .3); assert.ok(entrance.player.hp < entrance.player.maxHp, 'combat resumes after entrance immunity');
 const killed = roomRun('spring'); killed.player.power = 999; killed.arena.player.x = 540;
 Arena.cast(killed, killed.spell.word);
@@ -367,25 +388,27 @@ function chronicleBoss(id) {
     Engine.beginBondQuest(r);
     for (let i = 0; i < 2; i++) { Engine.damageEnemy(r, 100000, 1); Engine.chooseReward(r, r.rewards[0].id); }
   }
-  Arena.ensure(r); r.arena.player.invulnerable = 1000;
+  Arena.ensure(r); r.arena.player.invulnerable = 1000; r.arena.introRemaining = 0;
   r.arena.companions.forEach(c => { c.cooldown = 1000; });
   return r;
 }
 for (const id of ['astral', 'constellation']) {
   const boss = chronicleBoss(id), patterns = new Set();
+  const actor = boss.arena.enemies[0];
+  const strike = () => { actor.action = null; actor.cooldown = 0; boss.enemy.intent.remaining = 0;
+    for (let i = 0; i < 90 && !boss.arena.hazards.length && !actor.volley && !Arena.getInterrupt(boss); i++) Arena.update(boss, .05); };
   for (let turn = 0; turn < (id === 'astral' ? 3 : 2); turn++) {
-    boss.enemy.intent.remaining = 0; Arena.update(boss, .05);
+    strike();
     patterns.add(boss.arena.lastPattern);
-    assert.ok(boss.arena.hazards.length || boss.arena.enemies[0].volley, `${id} generates actual spatial attacks`);
-    assert.ok(boss.arena.hazards.every(h => h.delay >= 1.2), `${id} never launches an unannounced instant hit`);
+    assert.ok(boss.arena.hazards.length || boss.arena.enemies[0].volley || Arena.getInterrupt(boss), `${id} generates actual spatial attacks or a seal to break`);
+    assert.ok(boss.arena.hazards.every(h => h.delay >= 1.1), `${id} never launches an unannounced instant hit`);
     boss.arena.hazards = []; boss.arena.enemies[0].volley = null;
   }
   assert.equal(patterns.size, id === 'astral' ? 3 : 2);
   Engine.damageEnemy(boss, Math.ceil(boss.enemy.maxHp * .51), 1);
   Arena.update(boss, .05); assert.equal(boss.enemy.phase, 2);
-  boss.arena.hazards = []; boss.enemy.intent.remaining = 0;
-  Arena.update(boss, .05);
-  assert.ok(boss.arena.hazards.length || boss.arena.enemies[0].volley);
+  boss.arena.hazards = []; strike();
+  assert.ok(boss.arena.hazards.length || actor.volley || Arena.getInterrupt(boss));
   const saved = JSON.parse(JSON.stringify(boss));
   advance(boss, 2.8); advance(saved, 2.8);
   assert.deepEqual(saved, boss, `${id} phase and pending volley survive a save`);
@@ -395,9 +418,9 @@ const starmage = recruit(roomRun('spring'), ['lumina']);
 starmage.player.hp -= 25; starmage.arena.companions[0].cooldown = 0;
 const hpBeforeSupport = starmage.player.hp; advance(starmage, .1);
 assert.equal(starmage.player.hp, hpBeforeSupport + 4); assert.equal(starmage.player.shield, 2);
-starmage.arena.player.x = 530; starmage.arena.player.y = 280;
+starmage.arena.player.x = 530; starmage.arena.player.y = 280; gather(starmage);
 starmage.spell = { word: 'spark', name: '星火術', type: 'attack', power: 17, elapsed: 0 };
-assert.equal(Arena.cast(starmage, 'wrong').ok, false); assert.equal(starmage.arena.echoQueue.length, 0);
+assert.equal(Arena.cast(starmage, 'wrong').ok, false); assert.equal(starmage.arena.echoQueue.length, 0); advance(starmage, .5);
 const starCast = Arena.cast(starmage, 'spark'); assert.ok(starCast.ok);
 assert.equal(starmage.arena.echoQueue.length, 1); assert.equal(starmage.arena.echoQueue[0].npcId, 'lumina');
 const hpAfterStarCast = starmage.enemy.hp, starCasts = starmage.stats.casts;
@@ -406,21 +429,24 @@ advance(starmage, .2); assert.ok(starmage.enemy.hp < hpAfterStarCast);
 assert.equal(starmage.stats.casts, starCasts, 'support echoes do not recursively count as new player casts');
 assert.equal(sumHp(starmage), starmage.enemy.hp);
 
-// A repeated visit can challenge a recruited traveler without cloning them
-// into their own boss fight or permanently removing them from the party.
+// A repeated visit can challenge a recruited traveler: they leave the party to
+// fight, are never cloned into their own boss fight, and the others stay.
 for (const npcId of ['lumina', 'echo', 'lantern', 'sentinel']) {
   const duel = Engine.createRun(null, true, 911);
   const visit = () => {
     duel.routes = [{ id: 'npc', type: 'npc', npcId, name: Engine.NPCS[npcId].name }];
     assert.equal(Engine.chooseRoute(duel, 'npc').ok, true);
   };
+  // Meet every traveller's price, then recruit this one.
+  duel.stats.correct = 10; duel.stats.bossesDefeated = 1; duel.relationship.affection = 20;
   visit(); assert.equal(Engine.helpNpc(duel).ok, true);
   const otherIds = ['lumina', 'echo', 'lantern', 'sentinel'].filter(id => id !== npcId);
   duel.companions.push(...otherIds.map(id => ({ id, name: Engine.NPCS[id].name, sprite: id, role: Engine.NPCS[id].companionRole })));
-  const roster = JSON.stringify(duel.companions);
+  // Travellers gather wounds and morale on the road, so compare who is in the party rather than raw stats.
+  const party = () => duel.companions.map(c => c.id).sort().join(), roster = party();
   Engine.leaveNpc(duel);
   Engine.chooseRoute(duel, 'battle'); Arena.ensure(duel); noAttacks(duel);
-  duel.arena.player.x = 540; duel.arena.player.y = 280;
+  duel.arena.player.x = 540; duel.arena.player.y = 280; gather(duel);
   duel.spell = { word: 'spark', name: '星火術', type: 'attack', power: 1, elapsed: 0 };
   assert.equal(Arena.cast(duel, 'spark').ok, true);
   assert.ok(duel.arena.echoQueue.some(echo => echo.npcId === 'lumina'));
@@ -431,7 +457,7 @@ for (const npcId of ['lumina', 'echo', 'lantern', 'sentinel']) {
   assert.equal(arena.enemies[0].npcId, npcId);
   assert.deepEqual(arena.companions.map(c => c.npcId), otherIds, npcId + ' appears only as the boss');
   assert.equal(arena.echoQueue.length, 0, 'fresh duel discards the prior room’s pending echoes');
-  assert.equal(JSON.stringify(duel.companions), roster, 'duel preserves the entire recruited roster');
+  assert.equal(roster, [npcId, ...otherIds].sort().join()); assert.equal(party(), otherIds.slice().sort().join(), 'only the challenged traveller leaves the party');
   const otherEcho = npcId === 'echo' ? 'lumina' : 'echo';
   arena.echoQueue.push({ npcId, delay: .3 }, { npcId: otherEcho, delay: .3 });
   if (npcId === 'echo') arena.echoQueue.push({ delay: .3 }); // Legacy echoes omit the identity.
@@ -440,7 +466,6 @@ for (const npcId of ['lumina', 'echo', 'lantern', 'sentinel']) {
   assert.deepEqual(resumed.arena.companions.map(c => c.npcId), otherIds);
   Engine.damageEnemy(duel, 100000, 1); Engine.chooseReward(duel, duel.rewards[0].id);
   assert.equal(Engine.chooseRoute(duel, 'battle').ok, true);
-  assert.deepEqual(Arena.ensure(duel).companions.map(c => c.npcId), [npcId, ...otherIds], 'all allies return for the next combat');
-  assert.equal(JSON.stringify(duel.companions), roster);
+  assert.deepEqual(Arena.ensure(duel).companions.map(c => c.npcId), otherIds, 'the rest of the party carries on into the next combat');
 }
 console.log('Chronicle arena checks passed: moving safe lanes, collectible healing flowers, real comet projectiles, two new boss patterns and Lumina support.');

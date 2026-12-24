@@ -181,7 +181,7 @@ assert.notEqual(castingMage,idleMage,'chanting has a distinct raised-staff pose'
 assert.equal(JSON.stringify(poseRun),focusedState,'drawing a casting pose never changes the player or run');
 ctx.calls=[];renderer.mage(ctx,poseActor,palette,99,true,poseRun);
 assert.equal(geometry(ctx.calls),castingMage,'reduced motion keeps the mage pose still');
-assert.ok(ctx.calls.length<500,'layered mage stays within a bounded mobile rendering budget');
+assert.ok(ctx.calls.length<1000,'the vector mage, now only a fallback for the sprite models, stays within a bounded rendering budget');
 const beastGeometry=new Set();
 for(const id of ['bat','raven','ghost']){
   ctx.calls=[];renderer.legacy.enemy.call(renderer.legacy,ctx,0,0,{id},0,palette,true,0);const first=geometry(ctx.calls);
@@ -260,33 +260,34 @@ deathRun.arena.effects=[{id:'final-death',kind:'death',x:640,y:280,r:60,actor:de
 deathRun.arena.enemies=[];deathRun.status='reward';deathRun.exploration={key:'victory-loot',player:{x:480,y:430,r:12},objects:[],obstacles:[]};
 const before=JSON.stringify(deathRun);ctx.calls=[];renderer.draw({run:deathRun,reducedMotion:true},3300);
 assert.equal(renderer.deathScenes.length,1,'final boss death captured despite immediate reward transition');
-assert.ok(ctx.calls.some(call=>call.name==='fillText'&&call.args[0]==='封印破碎'),'boss death has a visible finishing cue');
+assert.ok(ctx.calls.some(call=>call.name==='fillText'&&call.args[0]==='最後的回聲消散'),'each boss death has its own visible finishing line');
 assert.equal(JSON.stringify(deathRun),before,'visual death completion never modifies gameplay or rewards');
 assert.notEqual(renderer.deathScenes[0].actor,dead,'dead actor is a snapshot rather than live gameplay state');
 const lifetime=renderer.deathScenes[0].life;
 renderer.draw({run:deathRun,paused:true,reducedMotion:true},3350);assert.equal(renderer.deathScenes[0].life,lifetime,'pause freezes death progression');
 ctx.calls=[];renderer.drawDeaths(ctx,palette,0,deathRun,.02,false,true);
 assert.ok(!ctx.calls.some(call=>call.name==='rotate'),'reduced motion avoids death tumbling');
-for(let i=0;i<32;i++)renderer.draw({run:deathRun,reducedMotion:true},3400+i*50);
+for(let i=0;i<60;i++)renderer.draw({run:deathRun,reducedMotion:true},3400+i*50);
 assert.equal(renderer.deathScenes.length,0,'local death finishes while retained engine effect stays present');
-renderer.draw({run:deathRun,reducedMotion:true},5050);assert.equal(renderer.deathScenes.length,0,'old death effect cannot replay every reward frame');
+renderer.draw({run:deathRun,reducedMotion:true},6450);assert.equal(renderer.deathScenes.length,0,'old death effect cannot replay every reward frame');
 
 const lostRun=sample(57);lostRun.status='lost';lostRun.player.hp=0;lostRun.arena.effects=[];
 const mageDraw=renderer.mage,magePositions=[];
 const deathMarkerFlags=[];
 renderer.mage=function(...args){magePositions.push([args[1].x,args[1].y]);deathMarkerFlags.push(args[6]);return mageDraw.apply(this,args);};
-renderer.draw({run:lostRun,reducedMotion:true},5100);
+renderer.draw({run:lostRun,reducedMotion:true},6500);
 assert.equal(renderer.deathScenes.length,1,'loss creates player death even without a gameplay effect');
 assert.equal(renderer.deathScenes[0].actor.kind,'player');
 assert.ok(!magePositions.some(([x,y])=>x===lostRun.arena.player.x&&y===lostRun.arena.player.y),'dead player is not still drawn as a living mage');
 assert.ok(magePositions.some(([x,y])=>x===0&&y===0),'player death draws the departing sprite snapshot');
 assert.ok(deathMarkerFlags.every(flag=>flag===false),'departing player snapshots omit the live ownership marker');
-renderer.draw({run:null},5150);assert.equal(renderer.deathScenes.length,0,'returning to lobby clears lingering death effects');
+renderer.draw({run:null},6550);assert.equal(renderer.deathScenes.length,0,'returning to lobby clears lingering death effects');
 
 const introRun=sample(61);introRun.arena.enemies=[{...dead,hp:100,maxHp:100,alive:true,active:true}];
-introRun.arena.effects=[{id:'intro',kind:'boss-intro',name:'回聲學徒・伊可',x:640,y:280,life:1.7,maxLife:1.8}];
-ctx.calls=[];renderer.draw({run:introRun,reducedMotion:true},5200);
-assert.ok(ctx.calls.some(call=>call.name==='fillText'&&call.args[0]==='回聲學徒・伊可'),'boss entrance announces its identity');
+introRun.arena.introRemaining=1.2;introRun.arena.introDuration=2.2;introRun.arena.effects=[{id:'intro',kind:'boss-intro',name:'回聲學徒・伊可',x:640,y:280,life:1.7,maxLife:1.8}];
+ctx.calls=[];renderer.draw({run:introRun,reducedMotion:true},6600);
+assert.ok(ctx.calls.some(call=>call.name==='fillText'&&call.args[0]==='禁忌挑戰 · 回聲劇場'),'boss entrance announces its battlefield');
+assert.ok(ctx.calls.some(call=>call.name==='fillText'&&call.args[0]==='伊可'&&call.args[2]===106),'boss entrance announces its identity');
 assert.ok(ctx.calls.some(call=>call.name==='fillRect'&&call.args[0]===24&&call.args[1]===52),'boss pressure frame remains outside collision bounds');
 for(const shape of ['coin','paper','lantern','crystal'])renderer.projectile(ctx,{shape,x:400,y:200,r:6,vx:1,vy:1},palette,0,true);
 assert.equal(ctx.depth,0);
@@ -294,9 +295,9 @@ assert.equal(ctx.depth,0);
 // Chronicle art: four cached biomes, five original celestial silhouettes and a
 // readable collectable that matches the new room mechanic's exact pickup radius.
 assert.equal(renderer.backdrops.length,4,'all four regions have a pre-rendered background');
-const regionRun=sample(83);regionRun.region=3;ctx.calls=[];renderer.draw({run:regionRun,reducedMotion:true},5300);
+const regionRun=sample(83);regionRun.region=3;ctx.calls=[];renderer.draw({run:regionRun,reducedMotion:true},6700);
 assert.ok(ctx.calls.some(call=>call.name==='drawImage'&&call.args[0]===renderer.backdrops[3]),'numeric astral region selects its glasshouse backdrop');
-regionRun.region='astral';ctx.calls=[];renderer.draw({run:regionRun,reducedMotion:true},5316);
+regionRun.region='astral';ctx.calls=[];renderer.draw({run:regionRun,reducedMotion:true},6716);
 assert.ok(ctx.calls.some(call=>call.name==='drawImage'&&call.args[0]===renderer.backdrops[3]),'named astral region selects the same backdrop');
 const newSilhouettes=new Set();
 for(const id of ['stardust','starling','astrolabe','astral','constellation']){

@@ -535,18 +535,27 @@
     if (s.spell && s.spell.word.length > 9) duration = Math.max(duration, 3 + s.spell.word.length * 0.6);
     e.intent = { name: name, kind: kind, damage: damage, shield: shield, duration: duration, remaining: duration, description: description };
   }
+  // Guardians used to fall in seven or eight casts, before their second phase and arena mechanics could show.
+  // Extra health now follows the player's own pace: fluent typists meet the full amount, while learners who
+  // need five seconds or more per word keep the original health. Story mode stays short for everyone.
+  var GUARDIAN_STAMINA = [1.55, 1.5, 1.55, 2.2];
+  function guardianHp(s, hp) {
+    var casts = s.stats.casts, pace = casts >= 4 && s.stats.castTime ? s.stats.castTime / casts : 3;
+    var ease = Math.max(0, Math.min(1, (4.8 - pace) / 2.4)) * (s.difficulty === 'story' ? 0.35 : 1);
+    return Math.round(hp * (1 + (GUARDIAN_STAMINA[Math.min(3, s.region)] - 1) * ease));
+  }
   function startCombat(s, kind) {
     var boss = kind === 'boss', template = boss ? BOSS[getBossId(s, s.region)] : pick(s, ENEMIES[s.region]);
     var plan = !boss && !(s.bondQuest && s.bondQuest.active) ? getFloorPlan(s) : null;
     var omen = plan && Object.prototype.hasOwnProperty.call(OMENS, plan.omen) ? plan.omen : 'none';
     var tutorial = !boss && kind === 'battle' && s.encounter === 0 && !(s.bondQuest && s.bondQuest.active);
-    var hp = boss ? template.hp : 78 + s.region * 42 + (kind === 'elite' ? 48 : 0) + Math.floor(random(s) * 13);
+    var hp = boss ? guardianHp(s, template.hp) : 78 + s.region * 42 + (kind === 'elite' ? 48 : 0) + Math.floor(random(s) * 13);
     if (tutorial) hp = Math.round(hp * 0.6);
     if (omen === 'fortune') hp = Math.round(hp * OMENS.fortune.health);
     s.status = 'combat'; s.player.combo = 0; s.player.shield = startingShield(s) + (omen === 'ward' ? OMENS.ward.shield : 0);
     s.enemy = Object.assign({}, template, { kind: kind, hp: hp, maxHp: hp, shield: 0, phase: 1, turn: 0, omen: tutorial ? 'none' : omen, tutorial: tutorial });
     s.spell.elapsed = 0; makeIntent(s);
-    event(s, 'encounter', template.name + ' 出現了！' + (boss ? template.description : '輸入畫面中的英文並按 Enter 施法。'));
+    event(s, 'encounter', template.name + ' 出現了！' + (boss ? template.description : '拼出畫面中的英文就能施法。'));
   }
   function chooseRoute(s, id) {
     if (s.status !== 'route') return fail('現在無法選擇路線。');
@@ -655,6 +664,7 @@
     }
     var spell = s.spell, p = s.player;
     s.stats.casts += 1; s.stats.correct += 1; p.combo += 1;
+    s.stats.castTime = (s.stats.castTime || 0) + Math.min(12, spell.elapsed || 0);
     s.stats.maxCombo = Math.max(s.stats.maxCombo, p.combo);
     var fast = spell.elapsed <= Math.max(3.5, spell.word.length * 0.65);
     if (fast) s.stats.fastCasts += 1;

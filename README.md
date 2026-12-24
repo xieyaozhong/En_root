@@ -127,19 +127,7 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 使用 Node.js 直接執行，不需要安裝套件：
 
 ```sh
-node tests/dungeon-engine.test.cjs
-node tests/dungeon-storage.test.cjs
-node tests/dungeon-arena.test.cjs
-node tests/dungeon-audio.test.cjs
-node tests/dungeon-ui.test.cjs
-node tests/dungeon-arena-renderer.test.cjs
-node tests/dungeon-explore.test.cjs
-node tests/dungeon-npc.test.cjs
-node tests/dungeon-controls.test.cjs
-node tests/dungeon-chant.test.cjs
-node tests/dungeon-campaign.test.cjs
-node tests/dungeon-story.test.cjs
-node tests/dungeon-icons.test.cjs
+for t in tests/*.test.cjs tests/*.test.mjs; do node "$t" || break; done
 ```
 
 引擎與儲存測試涵蓋四位主線 Boss 與完整通關、80 組隨機路線、道具效果，以及扣卡、重複操作、儲存失敗復原、不同分頁的衝突與結算去重。競技場另測移動、碰撞、衝刺、專注、空間攻擊與房間機制；音訊使用可推進時鐘的 Web Audio 模擬測試四區完整曲目循環、詠唱音量、暫停／靜音、分頁隱藏、延遲啟用競態及資源釋放。
@@ -253,3 +241,31 @@ node tests/dungeon-icons.test.cjs
 - 星盤存於 `enroot_dungeon_meta_v1`，與卡片收藏、冒險存檔分開；新冒險會在存檔中記下當下套用的星盤等級（`metaApplied`），重新整理後一致。
 - 減少動態效果時關閉火花、殘影、擠壓伸展與震動，保留數字與結算。
 - 全部放在 `dungeon-feel.js`、`dungeon-feel.css`，以包裝既有的公開函式掛上，不改動戰鬥核心與既有測試。
+
+### HD 像素重製（2026-12-24）
+
+**重新建模**
+
+- 主角、露米娜、八位旅人（相逢與試煉兩種型態）、九位封印守護者、十二種魔物，共 40 組模型、2,267 個影格；另有 4 個地區房間、18 個首領專屬戰場與 84 件道具。全部是原創造型，原始檔與產生方式在 [`tools/forge`](tools/forge/README.md)。
+- 主角有五個朝向的站立、行走、奔跑、詠唱、施法、衝刺、受擊與倒下；首領與魔物各有蓄力、出手、收招。腳步跟著實際移動距離走，施法在單字完成的瞬間出手，法術從杖尖飛出。
+- 場景有前後遮擋：主角走到石柱後面會留下剪影，不會跟丟。首領登場有特寫，擊敗後戰場會停留到倒下演完再進入戰利品房。
+
+**手機**
+
+- 直向也能完整遊玩：戰場、血條、符文鍵與搖桿同時在畫面內（含瀏覽器網址列還在的時候），戰場改成跟著主角平移的較高視窗，人物約大四到六成；視窗外的敵人用邊緣箭頭提示，紅色代表正要出手。
+- 房間與門的說明直接顯示在操作台或戰場下方；新手引導、提示文字改成觸控說法，不再出現鍵盤按鍵。
+- 大廳第一個畫面就看得到戰場與開始按鈕。
+
+**介面與平衡**
+
+- 首領血條縮成牆面高度的一條，機制提示 9.5 秒後收起，點「?」可再看；詠唱字母與施法結果跟在主角頭上。
+- 主線首領生命依玩家打字速度調整：平均每字 2.4 秒內完成的玩家遇到完整強化（第一至第四區為 1.55、1.5、1.55、2.2 倍），4.8 秒以上維持原本生命；故事難度只取三成五。
+- 自動畫質分兩段：先減少光點，仍不足才降解析度；手機省電模式的固定 30 fps 不會被誤判成效能不足。
+
+**修正**
+
+- 首領在「墨霧」遮字期間被擊敗，後續所有咒語會一直模糊。
+- 向同行旅伴宣戰會使對方離隊，現在宣戰前會先說明。
+- 網頁字型不再擋住第一次顯示；字型主機連不上時遊戲照常開啟。
+
+相關檔案：`dungeon-models.js`（播放圖集）、`dungeon-models-data.js`（座標，由工具產生）、`dungeon-hd-scene.js`（場景、鏡頭、燈光、特效）、`dungeon-refine.css`（版面）。圖檔共 15.6 MB，依區域分批下載，第一個房間約 1.4 MB。圖檔載入失敗時自動改用舊版繪圖；也可在瀏覽器主控台執行 `localStorage.setItem('dungeon_hd_models','off')` 後重新整理，切回舊版畫面。舊存檔可直接接續。

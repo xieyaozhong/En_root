@@ -320,10 +320,12 @@
   function snapshot(run) {
     const a = run && run.arena; if (!a || run.status !== 'combat') return null;
     const enemies = new Map();
-    for (const e of a.enemies || []) enemies.set(e.id, { hp: e.hp, alive: e.alive, x: e.x, y: e.y, r: e.r || 18, boss: e.kind === 'boss', active: e.active });
+    for (const e of a.enemies || []) enemies.set(e.id, { hp: e.hp, alive: e.alive, x: e.x, y: e.y, r: e.r || 18, boss: e.kind === 'boss', active: e.active, look: e.npcId || e.sprite });
     return { arena: a, run, enemies, hp: run.player.hp, shield: run.player.shield || 0, dashes: a.dashes || 0, combo: run.player.combo || 0,
              px: a.player.x, py: a.player.y, moving: !!a.player.moving, status: run.status, encounter: run.encounter };
   }
+
+  const headroom = e => (window.DungeonModels && window.DungeonModels.top(e.look, e.boss)) || e.r + 26;
 
   function detect(renderer, run, prev, cur) {
     const now = performance.now();
@@ -335,7 +337,9 @@
       const lost = Math.round(before.hp - e.hp);
       if (lost > 0) {
         const crit = now - (critMarks.get(id) || 0) < 350;
-        FX.num(e.x, e.y - e.r - 18, (crit ? '完美 ' : '') + lost, crit ? 'crit' : 'hit');
+        // Numbers rise beside the head so the target's face and wind-up stay visible.
+        const tall = headroom(e);
+        FX.num(e.x + (e.x < cur.px ? -1 : 1) * (e.r + 12), e.y - tall * 0.72, (crit ? '完美 ' : '') + lost, crit ? 'crit' : 'hit');
         FX.burst(e.x, e.y - 8, crit ? '#ffd27a' : '#f4f1ff', crit ? 16 : 7, crit ? 230 : 150, crit ? 3.2 : 2.4);
         FX.ring(e.x, e.y - 6, crit ? '#ffd27a' : 'rgba(255,255,255,0.8)', e.r * 0.6, e.r + (crit ? 46 : 24), crit ? 0.42 : 0.26, crit ? 4 : 2.5);
         if (crit) renderer.shake = Math.max(renderer.shake || 0, 1.7);
@@ -362,8 +366,7 @@
     while (FX.perfectQueue.length) {
       const p = FX.perfectQueue.shift(), t = p.target;
       const x = t ? t.x : cur.px, y = t ? t.y : cur.py;
-      FX.ring(x, y - 6, '#ffd27a', 14, 90, 0.5, 4);
-      FX.ring(cur.px, cur.py - 30, '#ffd27a', 10, 70, 0.4, 3);
+      FX.ring(x, y - 6, '#ffd27a', 14, 84, 0.45, 3);
       renderer.flash = Math.max(renderer.flash || 0, 0.35); renderer.flashKind = renderer.flashKind || 'signature';
         if (!reduced()) FX.perfectGlow = 1;
     }
@@ -392,11 +395,13 @@
   function drawAmbience(c, run, dt, t, still) {
     if (!run) return;
     const region = clamp(Math.floor(run.region || 0), 0, 3), amb = AMBIENCE[region];
-    const breath = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.35 + region);
-    const grad = c.createRadialGradient(W / 2, H * 0.42, H * 0.2, W / 2, H * 0.5, W * 0.72);
-    grad.addColorStop(0, amb.tint + '0)');
-    grad.addColorStop(1, amb.tint + (0.05 + breath * 0.045).toFixed(3) + ')');
-    c.fillStyle = grad; c.fillRect(0, 0, W, H);
+    if (!(window.DungeonModels && window.DungeonModels.enabled)) {      // baked rooms already carry their own mood
+      const breath = still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 0.35 + region);
+      const grad = c.createRadialGradient(W / 2, H * 0.42, H * 0.2, W / 2, H * 0.5, W * 0.72);
+      grad.addColorStop(0, amb.tint + '0)');
+      grad.addColorStop(1, amb.tint + (0.05 + breath * 0.045).toFixed(3) + ')');
+      c.fillStyle = grad; c.fillRect(0, 0, W, H);
+    }
     if (still) return;
     const lowQ = document.body && document.body.dataset.quality === 'low';
     const target = lowQ ? 10 : run.status === 'combat' ? 26 : 40;
@@ -457,7 +462,9 @@
     const run = scene && scene.run, paused = !!(scene && scene.paused), dt = paused ? 0 : dtRaw;
     const still = reduced();
     const dpr = renderer.dpr || 1;
-    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // A tall stage shows a window of the room; draw through the same window.
+    const left = renderer.viewX || 0, wide = renderer.viewW || W, mid = left + wide / 2;
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.translate(-left, 0);
     const shake = renderer.shake || 0, t = renderer.clock || 0;
     if (!still && shake > 0) c.translate(Math.round(Math.sin(t * 73) * shake * 3), Math.round(Math.cos(t * 91) * shake * 2));
 
@@ -489,7 +496,8 @@
     if (a && FX.combo.fade > 0 && FX.combo.value >= 2) {
       FX.combo.fade -= dt; FX.combo.pop = Math.max(0, FX.combo.pop - dt * 4);
       const s = 1 + FX.combo.pop * 0.45, alpha = clamp(FX.combo.fade / 0.4, 0, 1);
-      c.save(); c.globalAlpha = alpha; c.translate(a.player.x, a.player.y - 92); c.scale(s, s);
+      const side = a.player.x > left + wide - 130 ? -1 : 1;
+      c.save(); c.globalAlpha = alpha; c.translate(a.player.x + side * 56, a.player.y - 74); c.scale(s, s);
       c.font = '700 20px "Space Grotesk","Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.lineWidth = 4; c.strokeStyle = 'rgba(10,18,28,0.85)'; c.lineJoin = 'round';
       const label = FX.combo.value + ' 連擊';
@@ -521,19 +529,21 @@
       else {
         const k = 1 - b.life / b.max, inK = ease(k / 0.18), outA = clamp(b.life / 0.4, 0, 1);
         c.save(); c.globalAlpha = outA;
-        c.fillStyle = 'rgba(10,20,30,0.55)'; c.fillRect(0, H / 2 - 54, W, 108 * inK);
-        c.fillStyle = 'rgba(255,215,140,0.75)'; c.fillRect(W / 2 - 220 * inK, H / 2 - 54, 440 * inK, 2); c.fillRect(W / 2 - 220 * inK, H / 2 + 52, 440 * inK, 2);
-        c.translate(W / 2, H / 2 - 8); c.scale(0.85 + 0.15 * inK, 0.85 + 0.15 * inK);
-        c.font = '800 40px "Noto Sans TC","Space Grotesk",sans-serif'; c.lineWidth = 6; c.strokeStyle = 'rgba(28,18,8,0.9)';
+        const by = H - 92, band = c.createLinearGradient(left, 0, left + wide, 0);
+        band.addColorStop(0, 'rgba(8,14,24,0)'); band.addColorStop(0.22, 'rgba(8,14,24,0.82)'); band.addColorStop(0.78, 'rgba(8,14,24,0.82)'); band.addColorStop(1, 'rgba(8,14,24,0)');
+        c.fillStyle = band; c.fillRect(left, by - 36, wide, 76 * inK);
+        c.fillStyle = 'rgba(255,215,140,0.75)'; c.fillRect(mid - 200 * inK, by - 36, 400 * inK, 1.5); c.fillRect(mid - 200 * inK, by + 38, 400 * inK, 1.5);
+        c.translate(mid, by - 8); c.scale(0.85 + 0.15 * inK, 0.85 + 0.15 * inK);
+        c.font = '800 30px "Noto Sans TC","Space Grotesk",sans-serif'; c.lineWidth = 5; c.strokeStyle = 'rgba(28,18,8,0.9)';
         c.strokeText(b.text, 0, 0); c.fillStyle = '#ffe1a0'; c.fillText(b.text, 0, 0);
-        c.font = '600 16px "Noto Sans TC",sans-serif'; c.fillStyle = '#d9e6e0'; c.fillText(b.sub, 0, 38);
+        c.font = '600 14px "Noto Sans TC",sans-serif'; c.fillStyle = '#d9e6e0'; c.fillText(b.sub, 0, 29);
         c.restore();
       }
     }
 
     if (FX.perfectGlow > 0) {
       FX.perfectGlow = Math.max(0, FX.perfectGlow - dt * 2.4);
-      const glow = c.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, W * 0.7);
+      const glow = c.createRadialGradient(mid, H / 2, H * 0.1, mid, H / 2, wide * 0.7);
       glow.addColorStop(0, 'rgba(255,210,122,' + (FX.perfectGlow * 0.16).toFixed(3) + ')');
       glow.addColorStop(1, 'rgba(255,210,122,0)');
       c.fillStyle = glow; c.fillRect(0, 0, W, H);

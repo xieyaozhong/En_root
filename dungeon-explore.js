@@ -273,7 +273,7 @@
     if (!exploration) return fail('目前無法與場景互動。');
     if (exploration.dialogId) return fail('請先結束交談，再移動到其他地方。');
     var target = nearObject(exploration);
-    if (!target) return fail('請移動到目標附近，再按 E 互動。');
+    if (!target) return fail('請先走到目標旁邊再互動。');
     if (target.kind === 'merchant' || target.kind === 'npc') {
       exploration.dialogId = target.id; exploration.player.dashTime = 0; exploration.player.moving = false; clearInput(run);
       return done('與' + target.name + '交談。', { dialog: true });

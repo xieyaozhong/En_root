@@ -17,6 +17,33 @@
   try { dev = localStorage.getItem('wr_dev') === '1'; } catch (e) {}
   doc.documentElement.classList.toggle('wr-dev', dev);
 
+  // ---- Boss mechanic hint: opens with the fight, folds after a while, "?" reopens it ----
+  (function () {
+    const hint = doc.getElementById('bossIdentityHint'), toggle = doc.getElementById('bossHintToggle');
+    if (!hint || !toggle) return;
+    const OPEN_MS = 9500;
+    let seen = '', timer = 0;
+    function show(open) {
+      clearTimeout(timer);
+      hint.classList.toggle('is-folded', !open);
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) timer = setTimeout(() => show(false), OPEN_MS);
+    }
+    new MutationObserver(() => {
+      const key = hint.hidden ? '' : hint.dataset.key || '';
+      if (key === seen) return;
+      seen = key;
+      if (key) show(true); else clearTimeout(timer);
+    }).observe(hint, { attributes: true, attributeFilter: ['hidden', 'data-key'] });
+    const stop = e => e.stopPropagation();
+    for (const type of ['pointerdown', 'pointerup', 'keydown']) toggle.addEventListener(type, stop);
+    toggle.addEventListener('click', e => {
+      stop(e); show(hint.classList.contains('is-folded'));
+      doc.getElementById('arena')?.focus({ preventScroll: true });
+    });
+    hint.addEventListener('click', () => show(false));
+  })();
+
   // ---- Mobile start shortcut ----
   const frame = doc.querySelector('#gameSurface > .stage-frame');
   const sidebar = doc.getElementById('sidebar');

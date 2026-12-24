@@ -70,7 +70,9 @@ assert.equal(meeting.relationship.affection, 1, 'repeated dialogue cannot farm a
 assert.deepEqual(meeting.relationship.scenes, ['lumina-meeting']);
 assert.equal(X.act(meeting, 'giveGift', 'flower').ok, true);
 assert.equal(meeting.relationship.gifts.flower, 4); assert.equal(meeting.relationship.affection, 4);
-assert.equal(X.act(meeting, 'helpNpc').ok, true);
+assert.equal(X.act(meeting, 'helpNpc').ok, false, 'Lumina joins only once she knows the player (affection 20)');
+{ const known = meeting.relationship.affection; meeting.relationship.affection = 20;
+  assert.equal(X.act(meeting, 'helpNpc').ok, true); meeting.relationship.affection = known; }
 assert.equal(X.act(meeting, 'giveGift', 'tea').ok, true, 'recruiting preserves peaceful bond actions');
 assert.equal(X.act(meeting, 'giveGift', 'flower').ok, true);
 assert.equal(meeting.npc.giftsGiven, 3);

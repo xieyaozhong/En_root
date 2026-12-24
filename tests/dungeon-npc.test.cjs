@@ -17,13 +17,17 @@ function fight(id, node = 0) {
   const run = encounter(id, 41, node);
   assert.equal(Engine.challengeNpc(run, Engine.NPCS[id].challengeWord).ok, true);
   Arena.ensure(run);
+  run.arena.introRemaining = 0; // the 2.2 s entrance is covered by the arena suite
   return run;
 }
+// The smith and the paper sentinel duel up close; everyone else casts named floor patterns.
+const MELEE = new Set(['smith', 'sentinel']);
 function advance(run, seconds) { for (let n = 0; n < Math.ceil(seconds / 0.05); n++) Arena.update(run, 0.05, {}); }
 function pattern(run) {
-  run.enemy.intent.remaining = 0;
-  Arena.update(run, 0.05, {});
-  return { name: run.arena.lastPattern, hazards: clone(run.arena.hazards), volley: clone(run.arena.enemies[0].volley) };
+  const boss = run.arena.enemies[0];
+  run.arena.hazards = []; boss.volley = null; boss.action = null; boss.cooldown = 0; run.enemy.intent.remaining = 0;
+  for (let n = 0; n < 60 && !run.arena.hazards.length && !boss.volley && !boss.action; n++) Arena.update(run, 0.05, {});
+  return { name: run.arena.lastPattern, hazards: clone(run.arena.hazards), volley: clone(boss.volley || null), action: clone(boss.action || null) };
 }
 function ordinary() {
   const run = Engine.createRun({ word: 'magic' }, true, 19);
@@ -37,6 +41,15 @@ assert.equal(ids.length, 9, 'merchant, four travelers and four recruitable compa
 assert.equal(new Set(ids.map(id => Engine.NPCS[id].challengeWord)).size, 9);
 assert.equal(new Set(ids.map(id => Engine.NPCS[id].lootId)).size, 9);
 assert.equal(Engine.NPCS.merchant.challengeWord, 'debt');
+// Recruiting has a price per traveller; meet it so the tests can focus on what happens next.
+function qualify(state, id) {
+  if (id === 'echo') state.stats.correct = Math.max(10, state.stats.correct || 0);
+  if (id === 'sentinel') state.stats.bossesDefeated = Math.max(1, state.stats.bossesDefeated || 0);
+  if (id === 'lumina') state.relationship.affection = Math.max(20, state.relationship.affection || 0);
+  if (id === 'lantern' && !state.inventory.some(i => i.id === 'potion' && i.count > 0)) state.inventory.push({ ...Engine.ITEMS.potion, count: 1 });
+  return state;
+}
+
 const observed = new Set();
 for (let seed = 0; seed < 150; seed++) {
   const run = Engine.createRun(null, true, seed);
@@ -53,7 +66,7 @@ assert.deepEqual([...observed].sort(), ids.filter(id => id !== 'merchant').sort(
 console.log('PASS deterministic random encounters and fixed main-boss gates');
 
 for (const id of ids.filter(id => id !== 'merchant')) {
-  const run = encounter(id); run.player.hp = 20;
+  const run = qualify(encounter(id), id); run.player.hp = 20;
   assert.equal(Engine.getNpc(run).id, id);
   const before = clone(run);
   assert.equal(Engine.helpNpc(run).ok, true);
@@ -73,7 +86,7 @@ for (const id of ids.filter(id => id !== 'merchant')) {
   assert.equal(Engine.leaveNpc(restored).ok, false); assert.equal(restored.encounter, 1);
 }
 const map = encounter('cartographer');
-map.relics = ['gale', 'clock', 'starlace', 'frostglass'].map(id => clone(Engine.RELICS[id]));
+map.relics = ['gale', 'clock', 'starlace', 'frostglass', 'chronolens', 'thunderstep'].map(id => clone(Engine.RELICS[id]));
 Engine.helpNpc(map); assert.equal(map.player.gold, 75, 'cartographer safely compensates when all exploration relics are owned');
 const merchant = encounter('merchant');
 assert.equal(Engine.helpNpc(merchant).ok, false, 'merchant help is trading rather than free repeatable supplies');
@@ -100,20 +113,21 @@ for (const id of ids) {
   assert.equal(run.arena.enemies[0].sprite, id);
   assert.equal(run.arena.enemies[0].npcId, id);
   run.arena.player.invulnerable = 999;
-  const first = pattern(run);
-  assert.equal(first.name, Engine.NPCS[id].patterns[0]);
-  assert.ok(first.hazards.length || first.volley);
-  run.arena.hazards = []; run.arena.enemies[0].volley = null;
-  const second = pattern(run);
-  assert.equal(second.name, Engine.NPCS[id].patterns[1]);
-  assert.notDeepEqual(first, second, 'each boss alternates two actual spatial patterns');
+  const first = pattern(run), second = pattern(run), melee = MELEE.has(id);
+  if (melee) {
+    assert.equal(first.action.kind, 'melee'); assert.ok(first.action.attacks?.length >= 1 || first.action.comboTotal >= 1, 'duelists commit to a readable combo');
+  } else {
+    assert.equal(first.name, Engine.NPCS[id].patterns[0]); assert.ok(first.hazards.length || first.volley);
+    assert.equal(second.name, Engine.NPCS[id].patterns[1]);
+    assert.notDeepEqual(first, second, 'each boss alternates two actual spatial patterns');
+  }
   Engine.damageEnemy(run, Math.ceil(run.enemy.maxHp * 0.51), 1);
   assert.equal(run.enemy.phase, 2);
   Arena.update(run, 0.05, {});
   assert.ok(run.enemy.intent.remaining >= 2.6, 'phase awakening leaves a readable warning window');
   const phase = pattern(run);
-  assert.equal(phase.name, Engine.NPCS[id].patterns[0]);
-  assert.notDeepEqual(phase, first, 'phase two expands actual attacks, not only the label');
+  if (melee) assert.equal(phase.action.kind, 'melee');
+  else assert.ok(run.arena.ritual && run.arena.ritual.groups.length === 3, 'phase two opens with the three-part forbidden chant');
   const saved = clone(run);
   advance(run, 0.5); advance(saved, 0.5);
   assert.deepEqual(saved, run, 'mid-pattern save resumes deterministically');

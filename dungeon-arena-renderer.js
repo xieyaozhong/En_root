@@ -57,7 +57,7 @@
       this.canvas=canvas;this.dpr=1;canvas.style.imageRendering='auto';
       this.ctx=canvas.getContext('2d',{alpha:false});this.ctx.imageSmoothingEnabled=true;
       this.syncScale();
-      this.backdrops=PAL.map((p,i)=>this.background(p,i));
+      this.backdrops=[];                 // procedural rooms, painted on first use
       this.legacy=window.DungeonRenderer?.prototype||null;
       this.random=random(77483);this.clock=0;this.lastTime=null;this.lastDt=0;this.particles=[];this.trail=[];this.shake=0;this.flash=0;this.flashKind='';this.lastScene=null;this.lastPlayer=null;this.lastRoom=null;
       this.visualRun=null;this.deathArena=null;this.seenDeaths=new Set();this.deathScenes=[];this.lastPhaseKey=null;
@@ -320,7 +320,7 @@
       this.syncScale();
       const c=this.ctx,dpr=this.dpr||1;c.save();c.setTransform(dpr,0,0,dpr,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);box(c,0,0,W,H,p.void);
       if(!still&&this.shake>0)c.translate(Math.round(Math.sin(t*73)*this.shake*3),Math.round(Math.cos(t*91)*this.shake*2));
-      c.drawImage(this.backdrops[region],0,0,W,H);
+      c.drawImage(this.backdrops[region]||=this.background(p,region),0,0,W,H);
       const bossId=arena?this.bossIdentity(arena):null;
       if(bossId)this.bossEnvironment(c,bossId,arena,p,t,still);
       if((arena||exploration)&&window.DungeonHighDefinition?.stage)window.DungeonHighDefinition.stage(c,run,arena||exploration,t,still);
@@ -354,7 +354,7 @@
         let fx=val(actor.facingX,1),fy=val(actor.facingY),length=Math.hypot(fx,fy);
         if(length<.01){fx=1;fy=0;length=1;}
         state={x,y,hp:val(options.hp,1),phase:0,speed:0,moving:0,facingX:fx/length,facingY:fy/length,
-          castAge:1,hurtAge:1,hurtValue:0,hurtCue:this.hurtCue,castIds:new Set(),look:null,pose:null,frame:-1};
+          castAge:1,hurtAge:1,hurtValue:0,hurtCue:this.hurtCue,castIds:new Set(),look:null,pose:null,frame:-1,travel:0,anim:{}};
         this.actorTracks.set(key,state);
       }
       const reduced=options.still!==undefined?!!options.still:context.reducedMotion,chantOpt=!!options.chant,runRef=options.run||context.run;
@@ -367,7 +367,7 @@
       const ease=1-Math.exp(-dt*14);
       state.speed+=(actualSpeed-state.speed)*ease;
       state.moving+=(clamp(actualSpeed/155,0,1)-state.moving)*ease;
-      state.phase=(state.phase+travel/54*TAU)%TAU;
+      state.phase=(state.phase+travel/54*TAU)%TAU;state.travel+=travel;
       state.castAge=Math.min(1,state.castAge+dt);state.hurtAge=Math.min(1,state.hurtAge+dt);
       let freshCast=null;
       for(const effect of options.effects||[]){
@@ -407,7 +407,8 @@
       state.pose={time:reduced?0:this.clock,phase:reduced?0:state.phase,moving:reduced?0:state.moving,speed:reduced?0:state.speed,
         facingX:state.facingX,facingY:state.facingY,mode,castProgress:casting?(reduced?.46:clamp(state.castAge/.52,0,1)):0,
         hurtProgress:hurting?(reduced?.4:clamp(state.hurtAge/.28,0,staggered?.85:1)):0,
-        hitRecoil:hurting?(reduced?.4:Math.max(staggered?.15:0,1-clamp(state.hurtAge/.28,0,1))):0,still:reduced,action:authoritative};
+        hitRecoil:hurting?(reduced?.4:Math.max(staggered?.15:0,1-clamp(state.hurtAge/.28,0,1))):0,still:reduced,action:authoritative,
+        travel:state.travel,anim:state.anim};
       if(authoritative){
         // Lumina uses the player's existing rig; its charge/release/recovery
         // progress is driven by the same authoritative stages as every enemy.
@@ -1953,5 +1954,7 @@
       c.restore();
     }
   }
+  // Shared drawing kit for the HD scene, which overrides the look but not the logic.
+  DungeonArenaRenderer.kit=Object.freeze({PAL,BOSS_SCENES,SPECIES_NAMES,NPC_IDS,EXPLORATION_STATES,schoolColorOf,regionOf,box,stroke,gem,poly,val,clamp});
   window.DungeonArenaRenderer=DungeonArenaRenderer;
 })();

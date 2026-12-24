@@ -6,7 +6,7 @@ const vm = require('node:vm');
 // A clock-driven Web Audio fake: sources finish at their scheduled stop time,
 // and browser timers run only when the test advances the clock.
 function harness(options = {}) {
-  const timers = new Map(), contexts = [], documentListeners = new Map();
+  const timers = new Map(), timeouts = new Map(), contexts = [], documentListeners = new Map();
   let nextTimer = 0;
   class Param {
     constructor(value = 0) { this.value = value; this.events = []; }
@@ -66,7 +66,10 @@ function harness(options = {}) {
   const window = {
     AudioContext: options.unsupported ? undefined : Context, document,
     setInterval(fn) { const id = ++nextTimer; timers.set(id, fn); return id; },
-    clearInterval(id) { timers.delete(id); }
+    clearInterval(id) { timers.delete(id); },
+    // The gesture watchdog only matters when resume() hangs; tests settle it explicitly.
+    setTimeout(fn) { const id = ++nextTimer; timeouts.set(id, fn); return id; },
+    clearTimeout(id) { timeouts.delete(id); }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'dungeon-audio.js'), 'utf8'), { window });
   const audio = new window.DungeonAudio();
@@ -344,14 +347,18 @@ function harness(options = {}) {
     const h = harness({ deferResume: true });
     const pending = h.audio.setEnabled(true); await h.audio.setEnabled(false);
     h.contexts[0].finishResume(); assert.equal(await pending, false);
-    assert.equal(h.audio.enabled, false); assert.equal(h.timers.size, 0); assert.equal(h.contexts[0].sources.length, 0);
+    assert.equal(h.audio.enabled, false); assert.equal(h.timers.size, 0);
+    // Only the silent one-sample source that unlocks audio inside the tap itself may exist.
+    assert.ok(h.contexts[0].sources.length <= 1, 'no music or effect is scheduled after muting');
     h.audio.dispose();
   });
 
   await test('unsupported and denied audio fail quietly; disposal releases all resources', async () => {
     for (const options of [{ unsupported: true }, { rejectResume: true }]) {
       const h = harness(options); assert.equal(await h.audio.setEnabled(true), false);
-      assert.equal(h.audio.enabled, false); assert.equal(h.timers.size, 0); h.audio.dispose();
+      // The wish for sound is remembered so the next tap can try again; nothing plays meanwhile.
+      assert.equal(h.audio.getStatus().running, false); assert.equal(h.audio.getStatus().needsGesture, true);
+      assert.equal(h.timers.size, 0); h.audio.dispose();
     }
     const h = harness(); await h.audio.setEnabled(true); h.audio.dispose(); h.audio.dispose();
     assert.equal(h.contexts[0].closeCalls, 1); assert.equal(h.contexts[0].listeners.size, 0);

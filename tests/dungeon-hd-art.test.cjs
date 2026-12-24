@@ -61,8 +61,8 @@ assert.ok(c.drawCalls>5000,'character material and battlefield geometry must act
 for(const section of ['stage','domain','underActor','actorRim','highlight'])
   assert.equal(typeof HD[section],'function');
 const html=read('dungeon.html');
-assert.ok(html.includes('dungeon-hd-renderer.js?v=20261029-hd6'));
-assert.ok(html.includes('dungeon-hd.css?v=20261029-hd6'));
+assert.match(html,/dungeon-hd-renderer\.js\?v=[\w-]+/,'versioned so a new release is never mixed with a cached one');
+assert.match(html,/dungeon-hd\.css\?v=[\w-]+/);
 assert.ok(html.indexOf('dungeon-hd-renderer.js')<html.indexOf('dungeon-arena-renderer.js'));
 assert.ok(read('dungeon-arena-renderer.js').includes('window.DungeonHighDefinition.stage('));
 assert.ok(read('dungeon-arena-renderer.js').includes('window.DungeonHighDefinition.actorRim('));

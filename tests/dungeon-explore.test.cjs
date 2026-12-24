@@ -16,6 +16,14 @@ function approach(state, id) {
   area.player.y = target.y + 35;
   return target;
 }
+// Recruiting has a price per traveller; meet it so the tests can focus on what happens next.
+function qualify(state, id) {
+  if (id === 'echo') state.stats.correct = Math.max(10, state.stats.correct || 0);
+  if (id === 'sentinel') state.stats.bossesDefeated = Math.max(1, state.stats.bossesDefeated || 0);
+  if (id === 'lumina') state.relationship.affection = Math.max(20, state.relationship.affection || 0);
+  if (id === 'lantern' && !state.inventory.some(i => i.id === 'potion' && i.count > 0)) state.inventory.push({ ...Engine.ITEMS.potion, count: 1 });
+  return state;
+}
 function openPerson(state) {
   const person = Explore.ensure(state).objects.find(o => o.kind === 'npc' || o.kind === 'merchant');
   approach(state, person.id);
@@ -51,6 +59,10 @@ Explore.update(walking, .1, { x: -1, y: 0 });
 assert.ok(Math.abs(w.player.x - mobileX + 18) < 1e-8, 'touch direction matches keyboard direction');
 const dashX = w.player.x;
 Explore.update(walking, .1, { x: 1, y: 0, dash: true });
+assert.equal(w.dashes, 0, 'dashing is locked until a dash relic is found');
+walking.relics.push(Engine.RELICS.thunderstep); w.player.x = dashX;
+Explore.update(walking, .1, {});
+Explore.update(walking, .1, { x: 1, y: 0, dash: true });
 assert.equal(w.dashes, 1);
 assert.ok(Math.abs(w.player.x - dashX - 76) < 1e-8);
 Explore.update(walking, .1, { dash: true });
@@ -67,7 +79,7 @@ assert.equal(w.player.x, finiteBefore.x);
 assert.equal(w.player.y, finiteBefore.y);
 
 // Analog tilt controls walking speed; facing and a dash always retain full direction.
-const analog = run(), analogArea = Explore.ensure(analog), ap = analogArea.player;
+const analog = run(); analog.relics.push(Engine.RELICS.thunderstep); const analogArea = Explore.ensure(analog), ap = analogArea.player;
 Explore.update(analog, .1, { x: .25, y: 0 });
 assert.ok(Math.abs(ap.x - 480 - 4.5) < 1e-8, 'quarter tilt walks at quarter speed');
 assert.equal(ap.facingX, 1); assert.equal(ap.facingY, 0);
@@ -81,7 +93,7 @@ assert.equal(ap.x, stoppedAt.x); assert.equal(ap.y, stoppedAt.y);
 Explore.update(analog, .1, { dash: true });
 assert.ok(Math.abs(Math.hypot(ap.x - stoppedAt.x, ap.y - stoppedAt.y) - 76) < 1e-8, 'dash after releasing a partial tilt uses full speed');
 assert.ok(Math.abs(ap.dashX - .6) < 1e-8 && Math.abs(ap.dashY + .8) < 1e-8);
-const tiltedDash = run(), tiltedPlayer = Explore.ensure(tiltedDash).player;
+const tiltedDash = run(); tiltedDash.relics.push(Engine.RELICS.thunderstep); const tiltedPlayer = Explore.ensure(tiltedDash).player;
 Explore.update(tiltedDash, .1, { x: -.1, y: 0, dash: true });
 assert.ok(Math.abs(tiltedPlayer.x - 480 + 76) < 1e-8, 'dash during partial tilt also uses full speed');
 assert.equal(tiltedPlayer.dashX, -1);
@@ -199,6 +211,8 @@ for (const npcId of Object.keys(Engine.NPCS)) {
 
 for (const npcId of ['lantern', 'echo', 'sentinel']) {
   const recruitment = room('npc', npcId);
+  if (npcId !== 'lantern') { openPerson(recruitment); assert.equal(Explore.act(recruitment, 'helpNpc').ok, false, npcId + ' joins only after the condition is met'); Explore.close(recruitment); }
+  qualify(recruitment, npcId);
   openPerson(recruitment);
   assert.equal(Explore.act(recruitment, 'helpNpc').ok, true);
   const beforeClose = Explore.ensure(recruitment);

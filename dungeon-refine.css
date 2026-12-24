@@ -1,0 +1,251 @@
+/* Word Relic — combat HUD refinement (2026-12-24). Loaded last.
+   One rule guides it: during a fight nothing opaque sits on the playfield. */
+
+/* The baked art carries its own contrast, and a filter on a canvas that repaints
+   every frame costs a full extra GPU pass on phones. */
+.stage-frame .arena canvas,
+.stage-frame .arena canvas:focus{filter:none}
+.touch-layout .arena-hud span,.touch-layout .arena-caption,.touch-layout .chant-qte,.touch-layout .boss-banner:not([hidden]){backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Letterbox around the canvas takes its light from the room on screen. */
+.stage-frame{overflow:hidden}
+.stage-frame .arena{background:none;overflow:visible}
+.stage-frame .arena:before{content:"";position:absolute;inset:0 -50vw;z-index:-1;background:linear-gradient(rgba(6,10,20,.5),rgba(6,10,20,.66)),var(--room-ambient,none) center/cover no-repeat;transition:background .4s linear;pointer-events:none}
+
+/* ---------- Boss banner: a slim strip inside the wall band ---------- */
+.boss-banner:not([hidden]){
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;align-items:center;box-sizing:border-box;top:6px;left:50%;right:auto;transform:translateX(-50%);
+  width:min(560px,56%);padding:4px 11px 6px;border-radius:10px;border:1px solid rgba(240,198,164,.36);
+  background:linear-gradient(180deg,rgba(12,14,28,.9),rgba(24,17,34,.8));box-shadow:0 4px 16px rgba(3,6,16,.45);backdrop-filter:none;
+  transition:opacity .3s ease;
+}
+.boss-banner .boss-heading,.boss-banner .boss-meter{grid-column:2}
+.boss-banner .boss-rhythm,.boss-banner .boss-spellbar{grid-column:1/-1}
+.boss-banner .boss-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.boss-banner .boss-heading strong{font-size:.88rem;line-height:1.35;letter-spacing:.04em;color:#ffeed4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boss-banner .boss-heading span{margin-left:auto;font-size:.66rem;color:#e9b7a4;white-space:nowrap}
+.boss-banner .boss-meter{position:relative;height:13px;margin:0;border-radius:7px;overflow:hidden;background:#24121f;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+.boss-banner .boss-meter i{height:100%;border-radius:7px;background:linear-gradient(180deg,#ffb793,#e4614f 45%,#a92f4a);box-shadow:0 0 10px rgba(255,120,90,.4)}
+.boss-banner .boss-meter>span{z-index:1}
+.boss-banner #bossHealth{position:absolute;inset:0;z-index:2;display:block;margin:0;text-align:center;font:700 .62rem/13px ui-monospace,Menlo,monospace;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+.boss-banner[data-phase="2"]{border-color:rgba(255,136,112,.72);box-shadow:0 0 18px rgba(255,96,80,.32)}
+.boss-banner[data-phase="2"] .boss-heading span{color:#ff9a84;font-weight:700}
+.boss-hint-toggle{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;min-width:0;min-height:0;padding:0;border-radius:50%;border:1px solid rgba(178,232,208,.6);background:rgba(22,48,48,.9);color:#c9f3e0;font:700 .7rem/1 sans-serif;cursor:pointer;pointer-events:auto;position:relative}
+.boss-hint-toggle:after{content:"";position:absolute;inset:-12px}
+.boss-hint-toggle[aria-expanded="true"]{background:#c9f3e0;color:#14302c}
+/* The stage of the current move is already shown under the guardian itself. */
+.boss-banner .boss-rhythm:not([data-stage="ritual"]):not([data-stage="counter"]){display:none!important}
+.boss-banner .boss-rhythm:not([hidden]){margin:0;padding:3px 0 0;min-height:0}
+.boss-banner .boss-spellbar:not([hidden]){margin:0;padding:2px 8px}
+/* Room name and foe count repeat what the banner says. */
+.arena:has(#bossBanner:not([hidden])) .arena-hud{display:none}
+
+/* ---------- Portraits rendered from the game's own models ---------- */
+.hd-face{display:inline-block;flex:none;width:46px;height:46px;border-radius:10px;background-color:#26324e;background-repeat:no-repeat;box-shadow:inset 0 0 0 1px rgba(255,236,200,.28),0 2px 6px rgba(3,7,18,.4)}
+.hd-face.companion-portrait{width:40px;height:40px;border:0;background-color:#26324e}
+.hd-face.float{float:left;width:56px;height:56px;margin:1px 11px 6px 0}
+.expedition-notes .hd-face.float{width:48px;height:48px;margin-right:10px}
+.codex-item:after,.boss-domain-entry:after,.expedition-notes:after{content:"";display:block;clear:both}
+.hd-bust{background:radial-gradient(circle at 50% 32%,#46548a,#1b2340 74%);border:1px solid rgba(255,236,200,.24);border-radius:14px}
+.bond-portrait.hd-bust{object-fit:cover;object-position:50% 20%;filter:none}
+.npc-bust{float:left;width:128px;height:160px;margin:2px 18px 12px 0;object-fit:cover}
+.conversation-panel .npc-help,.conversation-panel>p{overflow:hidden}
+.conversation-panel:after{content:"";display:block;clear:both}
+.boss-banner .boss-face{grid-column:1;grid-row:1/span 2;width:38px;height:38px;border-radius:9px}
+.boss-banner[data-phase="2"] .boss-face{box-shadow:inset 0 0 0 1px #ff9a84,0 0 12px rgba(255,96,80,.6)}
+@media(max-width:780px){.npc-bust{width:88px;height:110px;margin-right:13px}.hd-face.float{width:48px;height:48px}}
+
+/* Mechanic hint: opens with the fight, folds itself away, reopens from "?" */
+.boss-identity-hint:not([hidden]){
+  position:absolute;z-index:4;left:50%;bottom:14px;transform:translateX(-50%);box-sizing:border-box;display:block;margin:0;width:max-content;max-width:min(640px,88%);
+  padding:9px 15px;border:1px solid rgba(178,232,208,.42);border-left:3px solid #a8e6cf;border-radius:12px;background:rgba(9,15,27,.93);box-shadow:0 6px 22px rgba(2,6,16,.5);
+  color:#d9e8e6;font-size:.76rem;line-height:1.55;white-space:normal;overflow:visible;cursor:pointer;opacity:1;visibility:visible;transition:opacity .35s ease,transform .35s ease,visibility .35s;
+}
+.boss-identity-hint .counter{display:block;font-size:inherit;color:#bdf0d8}
+.boss-identity-hint.is-folded:not([hidden]){opacity:0;visibility:hidden;transform:translate(-50%,12px);pointer-events:none}
+.arena:has(.boss-identity-hint:not([hidden]):not(.is-folded)) .arena-caption{visibility:hidden}
+
+/* The guardian's entrance owns the whole stage. */
+.arena[data-cinematic="1"]>.boss-banner,.arena[data-cinematic="1"]>.boss-identity-hint,.arena[data-cinematic="1"]>.arena-hud,.arena[data-cinematic="1"]>.arena-caption{opacity:0!important}
+
+.arena[data-holding]>:is(.boss-identity-hint,.boss-banner,.arena-hud,.arena-caption){opacity:0!important;visibility:hidden}
+
+/* ---------- Chanting: the word travels with the hero ---------- */
+@media(min-width:781px){
+  body.in-run:not(.touch-layout) .chant-qte.follows-hero{
+    left:0!important;top:0!important;bottom:auto;right:auto;width:auto;min-width:0;max-width:none;padding:5px 9px 7px;border-radius:12px;
+    transform:translate3d(var(--qte-x,0),var(--qte-y,0),0) translate(-50%,-100%);will-change:transform;
+    background:rgba(9,14,26,.86);backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  body.in-run:not(.touch-layout) .chant-qte.follows-hero:after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);background:inherit;border:solid var(--active-school,#c9b5ff);border-width:0 1px 1px 0}
+  .chant-qte.follows-hero .qte-top>b,.chant-qte.follows-hero .qte-top>#qteTime,.chant-qte.follows-hero .qte-bottom,.chant-qte.follows-hero .qte-progress-meter{display:none!important}
+  .chant-qte.follows-hero .qte-top{justify-content:center;margin:0}
+  .chant-qte.follows-hero .qte-time-meter{margin:4px 0 5px}
+  .chant-qte.follows-hero .qte-letters{min-height:0;flex-wrap:nowrap}
+  body.in-run:not(.touch-layout) .chant-qte.follows-hero .qte-letter{min-width:25px;height:30px;font-size:1.12rem}
+}
+
+/* The result of a cast appears where the eyes already are: right above the hero. */
+.arena .cast-feedback.follows-hero,
+body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .cast-feedback.follows-hero{
+  left:0;top:0;bottom:auto;right:auto;max-width:none;padding:4px 11px;border-width:1px;border-radius:10px;font-size:.84rem;line-height:1.4;white-space:nowrap;
+  transform:translate3d(var(--qte-x,0),var(--qte-y,0),0) translate(-50%,-100%);
+}
+body.touch-layout .arena .cast-feedback.follows-hero,
+body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .cast-feedback.follows-hero{padding:3px 8px;border-radius:8px;font-size:.62rem}
+
+/* Dock guide between fights */
+.touch-chant-hint b{display:block;font-size:.86rem;line-height:1.35;color:#f6e4be}
+.touch-chant-hint small{display:block;font-size:.66rem;color:#a9cbe8}
+
+/* ---------- Portrait phones ---------- */
+@media(max-width:780px) and (orientation:portrait){
+  .boss-banner:not([hidden]),
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner:not([hidden]){top:3px;width:calc(100% - 8px);max-width:none;grid-template-columns:minmax(0,max-content) minmax(0,1fr);align-items:center;gap:0 8px;padding:2px 7px;border-radius:7px}
+  .boss-banner .boss-heading strong,body.touch-layout #gameSurface.is-immersive .boss-banner .boss-heading strong{font-size:.68rem;letter-spacing:0;max-width:34vw}
+  .boss-banner .boss-heading span,body.touch-layout #gameSurface.is-immersive .boss-banner .boss-heading span{display:none}
+  .boss-banner .boss-meter,body.touch-layout #gameSurface.is-immersive .boss-banner .boss-meter{height:11px;margin:0}
+  .boss-banner #bossHealth,body.touch-layout #gameSurface.is-immersive .boss-banner #bossHealth{display:block;font-size:.56rem;line-height:11px}
+  .boss-banner .boss-face{display:none!important}
+  .boss-banner .boss-heading{grid-column:1}
+  .boss-identity-hint:not([hidden]){bottom:5px;max-width:96%;padding:5px 10px;font-size:.66rem;line-height:1.45}
+  .arena-hud span{font-size:.62rem;padding:2px 8px}
+  .arena-caption{font-size:.64rem;bottom:6px}
+}
+
+/* ---------- Upright phones: the whole fight fits between the browser bars ----------
+   Everything that repeats something else goes (rotate banner, dash bar, second potion, story strip during a fight),
+   the four schools move above the thumb stick, and the height this frees goes to the stage. The scene notices the
+   taller stage and follows the hero across it instead of shrinking the room. */
+@media (orientation:portrait) and (max-width:780px){
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal){padding:max(4px,env(safe-area-inset-top)) 6px max(6px,env(safe-area-inset-bottom));
+    /* Keys grow with the screen; the stage takes what is left. */
+    --stick:clamp(100px,calc(100px + (100dvh - 680px)*.13),130px);--rune:clamp(44px,calc(44px + (100dvh - 660px)*.16),84px);--key:clamp(46px,calc(46px + (100dvh - 660px)*.12),76px);--plate:clamp(36px,calc(36px + (100dvh - 660px)*.1),60px);--intent:0px;
+    --rest:calc(194px + var(--plate) + 2*var(--rune) + var(--key) + var(--intent))}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal):before{content:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>#immersiveTools{min-height:42px;margin-bottom:4px;padding:0}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) #immersiveTools>button{min-height:42px;height:42px;padding:3px 4px}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .stage-top{min-height:24px;padding:0 10px}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .stage-top:after{display:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .stage-top h2{font-size:.72rem;line-height:1.3;margin:0;padding:0}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .floor-label{padding:1px 6px;border:0;background:none;font-size:.64rem}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .stage-controls .icon-button,
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.movement-bar,
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) #touchPotion{display:none!important}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .arena{height:56.25vw;min-height:0;max-height:none;aspect-ratio:auto}
+  body.hd-scene.touch-layout.in-run:not(.exploring) #gameSurface.is-immersive:not(.immersive-terminal) .arena,
+  body.hd-scene.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal):not(.immersive-conversation) .arena[data-holding]{height:clamp(56.25vw,calc(100dvh - var(--rest) - env(safe-area-inset-top) - env(safe-area-inset-bottom)),90vw)}
+  body.hd-scene.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal):not(.immersive-conversation) .arena{height:clamp(56.25vw,calc(100dvh - 354px - var(--stick) - env(safe-area-inset-top) - env(safe-area-inset-bottom)),78vw)}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .vitals{min-height:50px;padding:3px 10px}
+
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.touch-controls:not([hidden]){flex:1 0 auto;align-items:end;align-content:end;grid-template-columns:calc(var(--stick) + 4px) minmax(0,1fr);gap:8px 12px;padding:8px 10px;min-height:calc(var(--stick) + 101px);border-radius:0 0 12px 12px}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .joystick-wrap{width:calc(var(--stick) + 4px);align-self:end;gap:0}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .move-joystick{width:var(--stick);height:var(--stick)}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .joystick-wrap>span{display:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-rune-keys{grid-auto-rows:var(--rune);min-height:calc(2*var(--rune) + 5px)}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .rune-key{font-size:calc(.62rem + var(--rune)*.19);min-height:0}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-spell-preview{min-height:var(--plate)}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-spell-preview b{font-size:calc(.42rem + var(--plate)*.29)}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-spell-preview small{font-size:calc(.36rem + var(--plate)*.12)}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-chant-hint{min-height:16px;line-height:1.3}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-action-buttons>button{height:var(--key);font-size:.82rem}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-action-buttons:has(#touchBreaker:not([hidden])){grid-template-columns:1.3fr 1fr 1fr}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) #touchBreaker:not([hidden]){width:auto;height:var(--key);border-radius:8px;font-size:.74rem}
+
+  /* 流派: two rows of symbols above the stick, over the dock's free corner. The margins cancel out, so the column's height is untouched. */
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.touch-controls{order:1}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar:not([hidden]){order:2;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:5px;width:calc(var(--stick) + 4px);height:77px;margin:calc(-77px - var(--stick) - 16px) 0 calc(var(--stick) + 16px) 10px;padding:0;border:0;background:none;box-shadow:none;flex:none;align-self:flex-start}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar .school-title,
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar .school-detail{display:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar .school-choice{min-width:0;min-height:36px;height:36px;padding:0;justify-content:center;font-size:0;gap:0}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar .school-choice .school-symbol{font-size:.86rem;width:auto;height:auto;border:0;background:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.school-bar .school-choice>:not(.school-symbol){display:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>:is(.party-strip,.action-panel,.feedback){order:3}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal)>.story-strip{order:4}
+  body.touch-layout.in-run:not(.exploring) #gameSurface.is-immersive:not(.immersive-terminal)>:is(.story-strip,.action-panel,.feedback,.party-strip){display:none!important} /* companions carry their own name and health on the field */
+
+  /* Between fights the room is shown whole, and the dock's free corner says what the hero is standing next to. */
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .touch-chant-hint{display:flex;flex-direction:column;justify-content:center;gap:3px;box-sizing:border-box;flex:1 0 auto;min-height:calc(var(--stick) + 87px - var(--key));padding:2px 4px;font-size:.72rem;line-height:1.5;color:#c4d3d2}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal)>.action-panel:not(.conversation-panel):not(:has(.special-loot)){display:none!important}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .arena-caption{display:none}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal)>.story-strip{margin-top:6px}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .touch-actions{align-self:stretch}
+  /* A conversation needs the page, not the thumbs: speaker above, words right below. */
+  body.touch-layout.exploring #gameSurface.is-immersive.immersive-conversation:not(.immersive-terminal)>:is(.touch-controls,.school-bar){display:none!important}
+  body.touch-layout.exploring #gameSurface.is-immersive.immersive-conversation:not(.immersive-terminal)>.conversation-panel{margin-top:0;border-radius:0 0 12px 12px}
+}
+/* Taller screens (full screen, or a hidden address bar) also spell out the next attack. */
+@media (orientation:portrait) and (max-width:780px) and (min-height:760px){
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal){--intent:42px}
+  body.touch-layout.in-run:not(.exploring) #gameSurface.is-immersive:not(.immersive-terminal)>.action-panel.combat-panel{display:block!important;order:0;border-radius:0;margin:0}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .touch-chant-hint{font-size:.86rem}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .touch-chant-hint b{font-size:1.08rem}
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .touch-chant-hint small{font-size:.76rem}
+}
+@media (orientation:portrait) and (max-width:780px) and (max-height:610px){
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal){--rune:40px;--plate:30px;--rest:calc(170px + var(--plate) + 2*var(--rune) + var(--key))}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .stage-top{display:none}
+  body.touch-layout.in-run #gameSurface.is-immersive:not(.immersive-terminal) .touch-spell-preview small{display:none}
+}
+
+/* ---------- Landscape phones ---------- */
+@media(orientation:landscape) and (max-height:550px){
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner:not([hidden]){top:calc(var(--hud-top) + 46px);width:clamp(230px,40vw,360px);max-width:none;grid-template-columns:minmax(0,max-content) minmax(0,1fr);align-items:center;gap:0 8px;padding:2px 8px;border-radius:8px}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner .boss-heading strong{font-size:.68rem;letter-spacing:0;max-width:18vw}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner .boss-heading span{display:none}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner .boss-meter{height:11px;margin:0}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .boss-banner #bossHealth{display:block;font-size:.56rem;line-height:11px}
+  .boss-banner .boss-face{display:none!important}
+  .boss-banner .boss-heading{grid-column:1}
+  .npc-bust{width:84px;height:105px}
+  .boss-identity-hint:not([hidden]){bottom:10px;max-width:min(420px,48vw);padding:6px 11px;font-size:.66rem;line-height:1.45}
+  .boss-identity-hint .boss-description{display:none}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .mini-stat{flex-direction:row;align-items:center}
+  #gameSurface:has(.boss-identity-hint:not([hidden]):not(.is-folded))>.feedback{visibility:hidden}
+  /* Labels in the scene name every object, so the corner badges and the caption step aside for the thumbs. */
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .arena-hud{display:none}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .arena-caption{left:50%;right:auto;bottom:8px;box-sizing:border-box;width:max-content;max-width:min(46vw,430px);font-size:.66rem;line-height:1.45;white-space:normal;text-align:center;border-radius:12px;padding:4px 14px}
+  /* A notice floats above the caption for a moment, then gets out of the way. */
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal)>#feedback{left:50%;right:auto;bottom:62px;width:max-content;max-width:44vw;transform:translateX(-50%);transition:opacity .4s ease,visibility .4s}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal)>#feedback.is-stale{opacity:0;visibility:hidden}
+  /* Between fights the caption describes the nearest door; the word plate shrinks to its word. */
+  body.touch-layout.exploring #gameSurface.is-immersive:not(.immersive-terminal) .touch-chant-hint{display:none}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .touch-spell-preview{width:max-content;max-width:226px;padding-right:12px}
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .mini-stat small{white-space:nowrap}
+}
+@media(orientation:landscape) and (max-height:550px) and (max-width:740px){
+  body.touch-layout #gameSurface.is-immersive:not(.immersive-terminal) .mini-stat small{font-size:0;gap:0}
+}
+@media(prefers-reduced-motion:reduce){.boss-identity-hint,.boss-banner{transition:none!important}}
+
+/* 向同行旅伴宣戰前的提醒 */
+.npc-challenge .challenge-warning{padding:8px 11px;border-left:3px solid #e0a06f;border-radius:3px;background:#3a2a24;color:#f0cba9}
+
+/* ---------- The gate on a phone: picture and start button on the first screen ----------
+   Sound has its own dialog, and health means nothing before a run, so both leave the header. */
+@media(max-width:780px),(orientation:landscape) and (max-height:550px){
+  body.touch-layout:not(.in-run) .page-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0 10px}
+  body.touch-layout:not(.in-run) .page-heading .eyebrow,
+  body.touch-layout:not(.in-run) .track-caption,
+  body.touch-layout:not(.in-run) .heading-meta :is(.volume-control,#soundButton),
+  body.touch-layout:not(.in-run) .stage-top .chapter,
+  body.touch-layout:not(.in-run) .vitals{display:none}
+  body.touch-layout:not(.in-run) .page-heading h1{font-size:1.4rem;line-height:1.3;margin:0;white-space:nowrap}
+  body.touch-layout:not(.in-run) .heading-meta{flex-wrap:nowrap;max-width:none;gap:8px;margin:0}
+  body.touch-layout:not(.in-run) .heading-meta>*{white-space:nowrap}
+  body.touch-layout:not(.in-run) .heading-meta #audioSettings{font-size:.72rem;padding:8px 2px}
+  body.touch-layout:not(.in-run) .stage-top #expandButton{display:none!important}
+  body.touch-layout:not(.in-run) .stage-top{min-height:42px;padding:4px 14px}
+  body.touch-layout:not(.in-run) .stage-top h2{font-size:.9rem;margin:0}
+  body.touch-layout:not(.in-run) .stage-top:after{display:none}
+  body.touch-layout:not(.in-run) .stage-frame{border-radius:12px}
+}
+@media(max-width:374px){body.touch-layout:not(.in-run) .title-star{display:none}}
+@media(orientation:landscape) and (max-height:550px){
+  body.touch-layout:not(.in-run) .topbar{height:46px;min-height:0;padding:0}
+  body.touch-layout:not(.in-run) .brand-mark{width:32px;height:32px}
+  body.touch-layout:not(.in-run) .page-heading{padding:2px 0 6px}
+  body.touch-layout:not(.in-run) .stage-top{min-height:34px}
+  body.touch-layout:not(.in-run) .arena{height:clamp(150px,calc(100dvh - 212px),420px);aspect-ratio:auto;max-height:none}
+  body.touch-layout:not(.in-run) .arena canvas{display:block;width:100%;height:100%;object-fit:contain}
+}

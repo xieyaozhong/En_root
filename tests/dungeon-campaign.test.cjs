@@ -39,10 +39,19 @@ for (const length of [12, 18, 24]) {
 }
 console.log('PASS 24-node chapters and safe legacy 12-/18-node progression');
 
+// Recruiting has a price per traveller; meet it so the tests can focus on what happens next.
+function qualify(state, id) {
+  if (id === 'echo') state.stats.correct = Math.max(10, state.stats.correct || 0);
+  if (id === 'sentinel') state.stats.bossesDefeated = Math.max(1, state.stats.bossesDefeated || 0);
+  if (id === 'lumina') state.relationship.affection = Math.max(20, state.relationship.affection || 0);
+  if (id === 'lantern' && !state.inventory.some(i => i.id === 'potion' && i.count > 0)) state.inventory.push({ ...E.ITEMS.potion, count: 1 });
+  return state;
+}
+
 const party = E.createRun(null, true, 44);
 for (const id of ['lantern', 'echo', 'sentinel']) {
   party.status = 'route'; party.routes = [{id:'npc',type:'npc',npcId:id,name:E.NPCS[id].name}];
-  E.chooseRoute(party, 'npc');
+  E.chooseRoute(party, 'npc'); qualify(party, id);
   assert.equal(E.helpNpc(party).ok, true);
   assert.ok(party.companions.some(c => c.id === id && c.role === E.NPCS[id].companionRole));
   assert.equal(E.challengeNpc(party, E.NPCS[id].challengeWord).ok, false);

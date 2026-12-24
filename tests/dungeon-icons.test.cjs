@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const icons = require('../dungeon-icons.js');
 
-const expected = ['attack', 'heal', 'shield', 'signature', 'battle', 'elite', 'boss', 'treasure', 'camp', 'shop', 'dash', 'focus', 'gold', 'combo', 'help', 'expand', 'pause', 'close', 'music', 'route', 'bag', 'relic', 'spell', 'companion', 'fire', 'ice', 'lightning', 'wind', 'hex', 'home', 'play', 'potion', 'bomb', 'hourglass', 'ink'];
+const expected = ['attack', 'heal', 'shield', 'signature', 'battle', 'elite', 'boss', 'treasure', 'camp', 'shop', 'dash', 'focus', 'gold', 'combo', 'help', 'expand', 'pause', 'close', 'music', 'route', 'event', 'bag', 'relic', 'spell', 'companion', 'fire', 'ice', 'lightning', 'wind', 'hex', 'home', 'play', 'potion', 'bomb', 'hourglass', 'ink'];
 assert.deepEqual(icons.names, expected);
 assert.ok(Object.isFrozen(icons));
 assert.ok(Object.isFrozen(icons.names));
