@@ -87,7 +87,9 @@
   /** After a choice: open the doors here, or, in Lumina's story, walk straight into the next scene. Returns true when the room changed. */
   async function onward() { const st = G.run.status; if (st === 'route' || st === 'reward') { layout(); return false; } if (G.run.bondQuest && G.run.bondQuest.active) { await wait(700); await storyBeat(); } await enter(); return true; }
   /** A page of the story between two regions. */
-  function chapter() { return new Promise(done => { const s = Story.storyFor(G.run); sheet('story', `<div class="page"><small>${esc(s.chapter)}</small><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p><button class="btn main" data-go="next">踏進${esc(G.run.regionName)}</button></div>`, { next: () => { closeSheet(); done(); } }, { solid: true }); }); }
+  function chapter() { return new Promise(done => { const s = Story.storyFor(G.run); sheet('story', `<div class="page"><small>${esc(s.chapter)}</small><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p><button class="btn main" data-go="next">踏進${esc(G.run.regionName)}</button></div>`, { next: turnPage(done) }, { solid: true }); fade(false); }); }
+  /** Leaves a story page through black, so the old room never flashes up between the page and the next room. */
+  function turnPage(done) { let gone = false; return async () => { if (gone) return; gone = true; sfx('door'); await fade(true); closeSheet(true); done(); }; }
 
   /* ---------------------------------------------------------------- the fight reports back */
   const pan = x => clamp((x - G.b.hero.x) / 420, -0.85, 0.85), cue = (x, y) => ({ pan: pan(x), distance: Math.hypot(x - G.b.hero.x, y - G.b.hero.y) });
@@ -233,7 +235,7 @@
       talk: async () => { const r = Engine.talkNpc(run, 'listen'); if (await settle(r, 'affinity')) luminaSheet(r.message); }, gift: async id => { const r = Engine.giveGift(run, id); if (await settle(r, 'affinity')) luminaSheet(r.message); }, help: async () => { if (await settle(Engine.helpNpc(run), 'affinity')) { re(); luminaSheet(); } }, quest: async () => { const r = Engine.beginBondQuest(run); if (!r.ok) { toast(r.message); return; } await storyBeat(); await enter(); }, love: async () => { const r = Engine.confessBond(run); if (await settle(r, 'affinity')) { sheet('story', `<div class="page">${bust('lumina')}<small>星露手札</small><h2>${esc(Story.SCENES['lumina-confession'].title)}</h2><p>${esc(Story.SCENES['lumina-confession'].text)}</p><button class="btn main" data-go="ok">牽住她的手</button></div>`, { ok: () => luminaSheet() }, { solid: true }); } }, fight: () => dare(Engine.NPCS.lumina), go: async () => { if (await settle(Engine.leaveNpc(run))) { closeSheet(); layout(); } }
     }, { esc: closeSheet });
   }
-  function storyBeat() { return new Promise(done => { const s = Story.storyFor(G.run); sheet('story', `<div class="page">${bust('lumina')}<small>${esc(s.chapter)}</small><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p><button class="btn main" data-go="ok">一起走</button></div>`, { ok: () => { closeSheet(); done(); } }, { solid: true }); }); }
+  function storyBeat() { return new Promise(done => { const s = Story.storyFor(G.run); sheet('story', `<div class="page">${bust('lumina')}<small>${esc(s.chapter)}</small><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p><button class="btn main" data-go="ok">一起走</button></div>`, { ok: turnPage(done) }, { solid: true }); }); }
 
   // --- satchel, pause, settings
   function bagBody() {
