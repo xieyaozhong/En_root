@@ -13,9 +13,21 @@
     at(14, () => { click('#hall .goBtn'); say('mark', 'grade'); });
     at(20, () => { click('.grades button'); until(() => G().sheet && G().sheet.kind === 'story', () => { say('mark', 'story'); at(6, () => { click('#sheet .btn.main'); until(() => G().mode === 'run' && G().b.stage === 'fight', fight, 1); }); }, 1); });
   }, 1);
+  /** What one frame of living models costs here, with everything the graphics chip owes paid up. */
+  function bench() {
+    const L = window.DungeonLive, M = window.DungeonModels; if (!L) return; const gl = L.gl, info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    say('live', { on: L.on, why: L.why, chip: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl && gl.getParameter(gl.RENDERER), sheet: L.canvas && [L.canvas.width, L.canvas.height], world: [document.getElementById('world').width, document.getElementById('world').height], fine: L.quality.fine, ms: +L.stats.ms.toFixed(2) }); if (!L.on) return;
+    const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 1200; const c = cv.getContext('2d'), who = ['player', 'moth', 'mushroom', 'slime', 'moth'].map((id, i) => ({ id, pose: { mode: 'idle', facingX: 1, facingY: i - 2, time: 0, moving: 1, travel: 0, anim: {} } }));
+    const run = (name, step, n) => { step(0); c.getImageData(0, 0, 1, 1); const t = performance.now(); for (let i = 0; i < n; i++) { step(i); c.getImageData(0, 0, 1, 1); } say('cost', [name, +((performance.now() - t) / n).toFixed(2)]); };
+    const all = i => { M.frame(); who.forEach((w, j) => { w.pose.time = i / 60; w.pose.travel = i * 2; c.setTransform(2.6, 0, 0, 2.6, 200 + j * 190, 700); M.draw(c, w.pose, w.id, {}); }); };
+    for (const fine of [2, 1]) { L.quality.fine = fine; all(0); run('five living models, detail ' + fine, all, 40); } L.quality.fine = 2;
+    run('copy the sheet only', () => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(L.canvas, 0, 0); }, 40);
+    const at = document.createElement('canvas'); at.width = 1024; at.height = 1024; at.getContext('2d').fillRect(0, 0, 9, 9); run('copy a plain canvas', () => { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(at, 0, 0); }, 40);
+  }
   function fight() {
     say('mark', 'fight'); frames('fight', 6); DungeonEdition.haptic(20); let casts = 0;
     const hand = setInterval(() => { const g = G(), b = g.b; if (!b || g.sheet || b.stage !== 'fight') return; g.run.player.hp = g.run.player.maxHp; const f = b.word || b.focus(); if (!f || !f.word) return; let i = 0; for (const p of DungeonLexicon.chunks(f.word)) { if (i >= f.typed) { const k = [...document.querySelectorAll('#keys button')].find(x => x.dataset.k === p); if (k) { k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7 })); k.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); } break; } i += p.length; } casts = b.stats.casts; }, 420);
+    at(12, () => { clearInterval(hand); bench(); });
     at(16, () => { clearInterval(hand); say('casts', casts); W().toTitle(); until(() => G().mode === 'hall', () => { say('mark', 'back'); W().G.view.objects.find(o => o.id === 'trials').act(); at(1, () => { click('.lords .shut'); at(2, () => { say('mark', 'full'); DungeonEdition.buy().then(r => say('buy', r)); at(6, async () => { say('saved', { vault: !!(await Capacitor.Plugins.Preferences.get({ key: 'wordrelic-vault' })).value, keys: Object.keys(localStorage) }); say('mark', 'end'); }); }); }); }, 1); });
   }
 })();

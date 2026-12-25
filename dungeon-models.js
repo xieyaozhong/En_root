@@ -19,6 +19,7 @@
   'use strict';
   const DATA = (root && root.DungeonModelData) || (typeof require === 'function' ? (() => { try { return require('./dungeon-models-data.js'); } catch (e) { return null; } })() : null) || { v: '0', actors: {}, props: {}, rooms: {} };
   const BASE = 'assets/dungeon/models/', ART = 0.5, DEG = 180 / Math.PI;
+  const Live = root && root.DungeonLive;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const num = (v, d) => (Number.isFinite(+v) ? +v : (d || 0));
 
@@ -78,13 +79,16 @@
   }
   const image = key => { const e = entry(key); if (e.state === 'idle') load(key); return e.state === 'ready' ? e.image : null; };
   function status(key) { const e = store.get(key); return e ? e.state : 'idle'; }
+  /** Whether this character is drawn live; its baked picture is then never fetched. */
+  const alive = id => !!(enabled && Live && Live.on && Live.has(id));
   function whenReady(keys) {
     return Promise.all(keys.filter(Boolean).map(key => new Promise(done => {
+      if (alive(key)) { Live.whenReady([key]).then(ok => { if (!ok[0]) load(key, true); done(ok[0]); }); return; }
       const e = load(key, true);
       if (e.state === 'ready' || e.state === 'error' || !canLoad()) done(e.state === 'ready'); else e.waiting.push(done);
     })));
   }
-  function preload(keys) { for (const key of keys) if (key && (DATA.actors[key] || DATA.props[key] || DATA.rooms[key] !== undefined)) load(key); }
+  function preload(keys) { for (const key of keys) if (key && alive(key)) Live.load(key); else if (key && (DATA.actors[key] || DATA.props[key] || DATA.rooms[key] !== undefined)) load(key); }
 
   /* ---------------------------------------------------------------- *
    * Pose -> frame. Pure apart from the small `anim` memory it is given.
@@ -233,11 +237,71 @@
     return true;
   }
 
+  /* ---------------------------------------------------------------- *
+   * Living models: the same poses, but at any moment and from any side
+   * ---------------------------------------------------------------- */
+  // Seconds for one breath, wingbeat or turn while standing.
+  const BREATH = { slime: 1.5, mushroom: 1.7, golem: 2.9, moth: 0.95, raven: 0.95, starling: 0.9, 'boss-thorn': 3.2, 'boss-prism': 2.6, 'boss-astral': 3.2 };
+  const EASE = { idle: 0.2, walk: 0.16, run: 0.14, chant: 0.16, cast: 0.05, atk: 0.09, dash: 0.05, hurt: 0.05, fall: 0.1 };
+  // A blow lands the instant a word is finished, so the wind-up flashes past and the strike holds.
+  const PACE = { cast: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.28, 0.34, 0.41, 0.5, 0.62, 0.74, 0.86, 0.97]], ally: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.2, 0.29, 0.41, 0.5, 0.59, 0.71, 0.85, 0.97]] };
+  function through(q, [xs, ys]) { let i = 0; while (i < xs.length - 2 && q > xs[i + 1]) i++; return ys[i] + (ys[i + 1] - ys[i]) * clamp((q - xs[i]) / (xs[i + 1] - xs[i]), 0, 1); }
+  function moment(id, name, pose, m, anim) {
+    const time = num(pose.time), act = pose.action, stage = act && act.stage, q = clamp(num(act && act.progress), 0, 1);
+    if (pose.still) return name === 'atk' && stage ? (stage === 'windup' ? 0.38 : stage === 'active' ? 0.52 : 0.8) : name === 'cast' ? 0.46 : name === 'fall' ? 1 : 0;
+    switch (name) {
+      case 'walk': case 'run': return FLYERS.has(id) ? time * 1.35 + m.seed : num(anim.cycle);
+      case 'atk': if (!stage) return through(clamp(num(pose.castProgress), 0, 1), PACE.ally); return stage === 'windup' ? 0.01 + 0.4 * (1 - Math.pow(1 - q, 1.8)) : stage === 'active' ? 0.44 + 0.18 * Math.min(1, q * 1.25) : 0.63 + 0.36 * q;
+      case 'cast': if (stage) return stage === 'windup' ? 0.02 + 0.24 * (1 - Math.pow(1 - q, 1.8)) : stage === 'active' ? 0.3 + 0.22 * Math.min(1, q * 1.25) : 0.54 + 0.42 * q; return through(clamp(num(pose.castProgress), 0, 1), PACE.cast);
+      case 'hurt': return stage === 'stagger' ? 0.42 + 0.12 * Math.sin(time * 9 + m.seed * 6) : clamp(num(pose.hurtProgress), 0, 1);
+      case 'fall': return Math.min(1, clamp(num(pose.hurtProgress), 0, 1) * 2.3);
+      case 'dash': return Math.min(1, (time - num(anim.since)) / 0.18);
+      case 'chant': return time / 0.95;
+      default: return time / (BREATH[id] || 2.4) + m.seed;
+    }
+  }
+  function movement(id, pose, anim, scale) {
+    const A = Live.model(id); let m = anim.live; if (!m || m.id !== id) m = anim.live = { id, mem: {}, clip: '', mix: 0, seed: num(anim.seed, (num(pose.facingX) * 7.3 + num(pose.phase) + num(pose.x) * 0.013 + id.length * 0.37) % 1), sx: 0, sz: 0, vx: 0, vz: 0, spin: 0 };
+    const time = num(pose.time), dt = clamp(time - num(m.time, time), 0, 0.05), name = pose.mode === 'cast' || !pose.action || !pose.action.stage || A.clips.atk || !A.clips.cast ? clipName({ clips: A.clips }, pose) : 'cast'; m.time = time; advance(pose, anim, name, scale);
+    const fresh = m.clip !== name; if (fresh) { m.mix = m.clip ? 1 : 0; m.clip = name; } else m.mix = Math.max(0, m.mix - dt / (EASE[name] || 0.12));
+    // Turning takes a moment, and a body seen exactly from the side shows a little more of its face.
+    let fx = num(pose.facingX, 0), fy = num(pose.facingY, 1); if (Math.hypot(fx, fy) > 0.01) { const a = Math.atan2(fx, fy); m.want = a - 0.24 * Math.sin(a); } if (m.want === undefined) m.want = 0.4; if (m.yaw === undefined) m.yaw = m.want;
+    let d = m.want - m.yaw; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); const step = d * (1 - Math.exp(-dt * (id === 'player' ? 17 : id.startsWith('boss-') ? 7 : 11))); m.yaw += step; if (dt > 0) m.spin += (clamp(step / dt, -9, 9) - m.spin) * Math.min(1, dt * 14);
+    // Cloth and hair hang on springs: they lag behind a start, swing past a stop.
+    if (dt > 0 && pose.x !== undefined) {
+      let vx = (pose.x - num(m.px, pose.x)) / dt, vz = (num(pose.y) - num(m.py, num(pose.y))) / dt; if (Math.hypot(vx, vz) > 900) vx = vz = 0; m.px = pose.x; m.py = num(pose.y);
+      const tx = clamp(-vx * 0.026, -9, 9), tz = clamp(-vz * 0.026, -9, 9); for (let n = 2; n--;) { const h = dt / 2; m.vx += ((tx - m.sx) * 150 - m.vx * 10) * h; m.vz += ((tz - m.sz) * 150 - m.vz * 10) * h; m.sx += m.vx * h; m.sz += m.vz * h; }
+    }
+    const cy = Math.cos(m.yaw), sy = Math.sin(m.yaw), gust = Math.sin(time * 1.3 + m.seed * 6) * 0.5 + Math.sin(time * 2.9 + m.seed * 9) * 0.3, eye = (time + m.seed * 11) % (3.1 + m.seed * 1.7), w = m.mix;
+    return { m, name, look: { clip: name, t: moment(id, name, pose, m, anim), yaw: m.yaw, mix: w * w * (3 - 2 * w), fresh, sway: [cy * m.sx - sy * m.sz + gust, 0, sy * m.sx + cy * m.sz], spin: clamp(-m.spin * 0.055, -0.4, 0.4), blink: !pose.still && eye < 0.11 } };
+  }
+  function drawLive(c, id, pose, anim, scale, o) {
+    if (!Live.ready(id)) { Live.load(id); return false; }
+    const T = c.getTransform(), k = Math.hypot(T.a, T.b), A = Live.model(id), v = movement(id, pose, anim, scale); anim.scale = scale; anim.last = null;
+    const cell = Live.paint(v.m.mem, id, v.look, k * scale, o); if (!cell) return true;
+    c.save();
+    if (T.b === 0 && T.c === 0 && T.a > 0 && T.d > 0) { const z = k * scale * A.scale / cell.k, near = Math.abs(z - 1) < 0.03, f = near ? 1 : z; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = !near; c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, Math.round(T.e - cell.ox * f), Math.round(T.f - cell.oy * f), cell.w * f, cell.h * f); }
+    else { const z = scale * A.scale / cell.k; c.imageSmoothingEnabled = true; c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, -cell.ox * z, -cell.oy * z, cell.w * z, cell.h * z); }
+    c.restore(); return true;
+  }
+  /** How finely living models are drawn: 2, 1, or 0 for the baked pictures (fetched first, so nobody disappears). */
+  let detailT = 0;
+  function detail(fine) {
+    const turn = ++detailT; if (!Live) return false;
+    if (fine > 0) { Live.quality.fine = fine; return enabled && Live.start(); }
+    if (Live.on) { const ids = Live.used().filter(id => DATA.actors[id]); Promise.all(ids.map(id => new Promise(done => { const e = load(id, true); if (e.state === 'loading') e.waiting.push(done); else done(); }))).then(() => { if (turn === detailT) Live.stop(); }); }
+    return false;
+  }
+  /** Call once at the start of a frame: paints all characters asked for during the last one. */
+  function frame() { if (Live && Live.on) Live.flush(); }
+
   /** Draws one actor with its feet at the current origin. Returns true, 'pending' or false (no such model). */
   function draw(c, pose, name, options) {
     const o = options || {}, id = resolve(name, o.boss);
     if (!enabled || !id || !pose || !DATA.actors[id]) return false;
-    const img = image(id), scale = num(o.scale, 1) || 1, anim = pose.anim || (pose.anim = {});
+    const scale = num(o.scale, 1) || 1, anim = pose.anim || (pose.anim = {});
+    if (alive(id)) { if (drawLive(c, id, pose, anim, scale, o)) return true; const first = still(id); return first ? drawStill(c, first, id, pose, anim, scale, o) : 'pending'; }
+    const img = image(id);
     if (!img) { if (status(id) === 'error') return false; const first = still(id); return first ? drawStill(c, first, id, pose, anim, scale, o) : 'pending'; }
     const pick = o.pick || select(id, pose, anim, scale);
     if (!pick) return false;
@@ -268,14 +332,27 @@
     c.restore();
   }
   /** Freeze the frame an actor is showing now (dash afterimages). */
-  function snapshot(pose) { const a = pose && pose.anim; return a && a.last ? { ...a.last, scale: a.scale || 1 } : null; }
+  function snapshot(pose) {
+    const a = pose && pose.anim, m = a && a.live, cell = m && m.mem.cell;
+    if (cell && alive(m.id) && cell.stamp === Live.stamp) { const cv = document.createElement('canvas'); cv.width = cell.w; cv.height = cell.h; cv.getContext('2d').drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h); return { canvas: cv, ox: cell.ox, oy: cell.oy, k: cell.k / Live.model(m.id).scale / (a.scale || 1), scale: a.scale || 1 }; }
+    return a && a.last ? { ...a.last, scale: a.scale || 1 } : null;
+  }
   function drawSnapshot(c, shot, options) {
+    if (shot && shot.canvas) {
+      const o = options || {}, cv = shot.canvas; if (o.tint && shot.tint !== o.tint) { const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = num(o.tintAlpha, 0.5); g.fillStyle = o.tint; g.fillRect(0, 0, cv.width, cv.height); shot.tint = o.tint; }
+      const z = 1 / shot.k; c.drawImage(cv, -shot.ox * z, -shot.oy * z, cv.width * z, cv.height * z); return true;
+    }
     const img = shot && image(shot.id); if (!img) return false;
     paint(c, img, shot, shot.scale, options || {}); return true;
   }
   /** Weapon tip relative to the feet; `cast` asks for the release frame so a bolt keeps one origin. */
   function tip(pose, cast) {
-    const a = pose && pose.anim, last = a && a.last; if (!last) return null;
+    const a = pose && pose.anim, m = a && a.live, last = a && a.last;
+    if (m && !last && alive(m.id) && Live.ready(m.id)) {
+      const A = Live.model(m.id), p = cast ? Live.tip(A, A.clips.cast ? 'cast' : A.clips.atk ? 'atk' : 'idle', 0.48) : Live.tip(A, m.clip, moment(m.id, m.clip, pose, m, a)), cy = Math.cos(m.yaw), sy = Math.sin(m.yaw), z = -sy * p[0] + cy * p[2], s = (a.scale || 1) * A.scale;
+      return { x: (cy * p[0] + sy * p[2]) * s, y: -Math.abs(p[1] * Math.cos(Live.PITCH) - z * Math.sin(Live.PITCH)) * s };
+    }
+    if (!last) return null;
     let f = last.frame;
     if (cast) {
       const clips = DATA.actors[last.id].clips, list = (clips.cast || clips.atk || {})[last.yaw];
@@ -339,7 +416,7 @@
   function setEnabled(on) { enabled = !!on; try { if (on) root.localStorage.removeItem(PREF); else root.localStorage.setItem(PREF, 'off'); } catch (e) {} return enabled; }
 
   return Object.freeze({
-    data: DATA, resolve, select, draw, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
+    data: DATA, resolve, select, draw, frame, detail, alive, version: DATA.v + '-' + (Live ? Live.data.v : '0'), live: Live || null, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
     portraitStyle, drawPortrait, hasPortrait, setEnabled,
     supports: (name, boss) => { const id = resolve(name, boss); return enabled && !!(id && DATA.actors[id]); },
     flying: name => FLYERS.has(String(name)) || FLYERS.has('boss-' + name),
