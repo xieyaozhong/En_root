@@ -1,0 +1,87 @@
+# 做出可以上傳到商店的《符文地牢》。只有手動按下去才會執行。
+#
+# 金鑰放在 GitHub 的 Settings → Secrets and variables → Actions，不會出現在程式碼或紀錄裡：
+#   iPhone 和 iPad   APPLE_TEAM_ID、APPLE_KEY_ID、APPLE_ISSUER_ID、APPLE_KEY（.p8 檔的全部文字；金鑰要選「管理」權限）
+#   Android          ANDROID_KEYSTORE（金鑰檔轉成 base64）、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD
+# 沒有金鑰時只會編譯，告訴你程式沒問題、還缺什麼。
+name: 上架版
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 要做哪一種
+        type: choice
+        options: ['iPhone 和 iPad', 'Android']
+      build:
+        description: 第幾次上傳（同一個版本每次都要加一）
+        type: string
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  ios:
+    if: inputs.platform == 'iPhone 和 iPad'
+    name: iPhone 和 iPad
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUILD: ${{ inputs.build }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+      ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci --no-audit --no-fund && npm run build && npx cap sync ios
+        working-directory: app
+      - name: 編譯
+        working-directory: app/ios/App
+        run: |
+          case "$BUILD" in ''|*[!0-9]*) echo "::error::「第幾次上傳」要填數字"; exit 1;; esac
+          xcodebuild -version
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" CURRENT_PROJECT_VERSION="$BUILD" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="$TEAM" -quiet
+          /usr/libexec/PlistBuddy -c 'Print :ApplicationProperties' "$RUNNER_TEMP/App.xcarchive/Info.plist"
+      - name: 簽署並上傳到 App Store Connect
+        working-directory: app/ios/App
+        env:
+          KEY: ${{ secrets.APPLE_KEY }}
+        run: |
+          if [ -z "$TEAM" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ] || [ -z "$KEY" ]; then echo "::warning::編譯沒有問題。要上傳還需要 APPLE_TEAM_ID、APPLE_KEY_ID、APPLE_ISSUER_ID、APPLE_KEY 四個金鑰，做法見 app/README.md。"; exit 0; fi
+          mkdir -p ~/.appstoreconnect/private_keys; P8=~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8; printf '%s\n' "$KEY" > "$P8"; chmod 600 "$P8"
+          plutil -create xml1 export.plist; for kv in 'method:string:app-store-connect' 'destination:string:export' 'signingStyle:string:automatic' "teamID:string:$TEAM" 'uploadSymbols:bool:YES' 'manageAppVersionAndBuildNumber:bool:NO'; do IFS=: read -r k t v <<< "$kv"; plutil -insert "$k" "-$t" "$v" export.plist; done
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist export.plist -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates -authenticationKeyPath "$P8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/out/*.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+          rm -f "$P8"; echo "::notice::已上傳。十幾分鐘後會出現在 App Store Connect 的 TestFlight。"
+  android:
+    if: inputs.platform == 'Android'
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci --no-audit --no-fund && npm run build && npx cap sync android
+        working-directory: app
+      - name: 編譯並簽署
+        working-directory: app/android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          WORDRELIC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WORDRELIC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          WORDRELIC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          case "$BUILD" in ''|*[!0-9]*) echo "::error::「第幾次上傳」要填數字"; exit 1;; esac
+          sed -i "s/versionCode [0-9]*/versionCode $BUILD/" app/build.gradle; chmod +x gradlew
+          if [ -n "$KEYSTORE" ]; then printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"; export WORDRELIC_KEYSTORE="$RUNNER_TEMP/upload.jks"; else echo "::warning::這份檔案還沒有簽署，不能上傳到 Google Play。做法見 app/README.md。"; fi
+          ./gradlew bundleRelease --no-daemon; rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: word-relic-google-play
+          path: app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7

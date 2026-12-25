@@ -52,12 +52,13 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin; IMAGE='system-images;android-36;google_apis;x86_64'
+          export ANDROID_USER_HOME=$HOME/.android ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
+          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin; IMAGE='system-images;android-35;google_apis;x86_64'
           (yes || true) | $TOOLS/sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
-          echo no | $TOOLS/avdmanager create avd -n look -k "$IMAGE" -d pixel_7 > /dev/null
+          echo no | $TOOLS/avdmanager create avd -n look -k "$IMAGE" -d pixel_7 | tail -2
           export PATH=$ANDROID_HOME/platform-tools:$PATH
-          nohup $ANDROID_HOME/emulator/emulator -avd look -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
-          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
+          nohup $ANDROID_HOME/emulator/emulator -avd look -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
+          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done' || { tail -40 emulator.log; adb devices; exit 1; }
           adb shell dumpsys webviewupdate | grep -i "current webview" || true
           adb install -r android/app/build/outputs/apk/debug/app-debug.apk
           adb logcat -c; nohup adb logcat -v raw > app.log 2>&1 &

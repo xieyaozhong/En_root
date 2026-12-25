@@ -63,12 +63,21 @@ def shadowed(im, spr, at, col=(10, 6, 34), blur=16, off=(0, 14)):
     im = im.convert('RGBA'); im.alpha_composite(pad); lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); lay.paste(spr, at, spr); im.alpha_composite(lay); return im
 
 
-def icon(S=1024, back=True, front=True, scale=1.0):
+def glyph(S=1024):
+    """The one-colour icon Android tints with the wallpaper: the staff's star inside the ring."""
+    k = 2; im = Image.new('L', (S * k, S * k), 0); g = ImageDraw.Draw(im); c = S * k / 2; R = S * k * .215
+    g.ellipse([c - R, c - R, c + R, c + R], outline=255, width=int(R * .075))
+    for i in range(4):
+        a = i * math.pi / 2; x, y = c + math.sin(a) * R, c - math.cos(a) * R; g.ellipse([x - R * .17, y - R * .17, x + R * .17, y + R * .17], fill=0); star(g, x, y, R * .17, R * .07, 4, 255, a)
+    star(g, c, c, R * .74, R * .24, 4, 255); star(g, c, c, R * .20, R * .20, 2, 0); im = im.resize((S, S), Image.LANCZOS); out = Image.new('RGBA', (S, S), (255, 255, 255, 0)); out.putalpha(im); return out
+
+
+def icon(S=1024, back=True, front=True, scale=1.0, drop=0):
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     if back:
         im = night(S, S, S * .60, S * .36); im = im.convert('RGBA'); im.alpha_composite(seal((S, S), S * .5, S * .5, S * .40)); im = glow(im, S * STAFF[0], S * STAFF[1], S * .60, (110, 190, 255), .62).convert('RGBA')
     if front:
-        n = int(S * scale); n -= n % 2; spr = hero(n, 17.4 * n / 1024, 8.5, 70.5, 20, 0, .1); at = ((S - n) // 2, (S - n) // 2)
+        n = int(S * scale); n -= n % 2; spr = hero(n, 17.4 * n / 1024, 8.5, 70.5, 20, 0, .1); at = ((S - n) // 2, (S - n) // 2 + int(S * drop))
         im = shadowed(im, spr, at, blur=int(S * .02))
         if back:
             keep = im.copy(); x, y = STAFF; im = glow(im, S * x, S * y, S * .17, (150, 240, 255), .62).convert('RGBA'); im.putalpha(keep.split()[3])
@@ -83,13 +92,13 @@ def save(im, path, size=None, rgb=False, **kw):
 def icons():
     full = icon(); A = ROOT / 'assets/app'; save(full, A / 'icon-512.png', 512, True); save(full, A / 'icon-192.png', 192, True); save(full, A / 'apple-touch-icon.png', 180, True)
     # maskable: everything that matters inside the middle four fifths
-    m = icon(1024, True, False).convert('RGBA'); m.alpha_composite(icon(1024, False, True, .82)); save(m, A / 'icon-maskable-512.png', 512, True)
+    m = icon(1024, True, False).convert('RGBA'); m.alpha_composite(icon(1024, False, True, .82, .092)); save(m, A / 'icon-maskable-512.png', 512, True)
     app = ROOT / 'app'
     if (app / 'ios').exists():
         save(full, app / 'ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', None, True)
         sp = splash(2732); [save(sp, app / f'ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732{s}.png', None, True) for s in ('', '-1', '-2')]
     if (app / 'android').exists():
-        R = app / 'android/app/src/main/res'; bg = icon(1024, True, False); fg = icon(1024, False, True, .70); mono = Image.new('RGBA', fg.size, (255, 255, 255, 0)); mono.putalpha(fg.split()[3])
+        R = app / 'android/app/src/main/res'; bg = icon(1024, True, False); fg = icon(1024, False, True, .60, .062); mono = glyph()   # a launcher shows the middle two thirds, cut to its own shape
         for d, k in (('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)):
             save(full, R / f'mipmap-{d}/ic_launcher.png', int(48 * k), True); n = int(48 * k); r = full.resize((n, n), Image.LANCZOS).convert('RGBA'); mask = Image.new('L', (n * 4, n * 4), 0); ImageDraw.Draw(mask).ellipse([0, 0, n * 4 - 1, n * 4 - 1], fill=255); r.putalpha(mask.resize((n, n), Image.LANCZOS)); save(r, R / f'mipmap-{d}/ic_launcher_round.png')
             n = int(108 * k); save(fg, R / f'mipmap-{d}/ic_launcher_foreground.png', n); save(bg, R / f'mipmap-{d}/ic_launcher_background.png', n, True); save(mono, R / f'mipmap-{d}/ic_launcher_monochrome.png', n)
