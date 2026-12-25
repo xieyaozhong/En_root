@@ -241,7 +241,7 @@
    * Living models: the same poses, but at any moment and from any side
    * ---------------------------------------------------------------- */
   // Seconds for one breath, wingbeat or turn while standing.
-  const BREATH = { slime: 1.5, mushroom: 1.7, golem: 2.9, moth: 0.95, raven: 0.95, starling: 0.9, 'boss-thorn': 3.2, 'boss-prism': 2.6, 'boss-astral': 3.2 };
+  const BREATH = { slime: 1.5, mushroom: 1.7, golem: 2.9, stardust: 4.6, astrolabe: 6, moth: 0.95, raven: 0.95, starling: 0.9, 'boss-thorn': 3.2, 'boss-prism': 2.6, 'boss-astral': 3.2 };
   const EASE = { idle: 0.2, walk: 0.16, run: 0.14, chant: 0.16, cast: 0.05, atk: 0.09, dash: 0.05, hurt: 0.05, fall: 0.1 };
   // A blow lands the instant a word is finished, so the wind-up flashes past and the strike holds.
   const PACE = { cast: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.28, 0.34, 0.41, 0.5, 0.62, 0.74, 0.86, 0.97]], ally: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.2, 0.29, 0.41, 0.5, 0.59, 0.71, 0.85, 0.97]] };
@@ -288,7 +288,7 @@
   let detailT = 0;
   function detail(fine) {
     const turn = ++detailT; if (!Live) return false;
-    if (fine > 0) { Live.quality.fine = fine; return enabled && Live.start(); }
+    if (fine > 0) { Live.quality.fine = fine; return enabled && Live.start({ soft: /[?&]debug=1/.test(root.location.search) && /[?&]live=soft/.test(root.location.search) }); }
     if (Live.on) { const ids = Live.used().filter(id => DATA.actors[id]); Promise.all(ids.map(id => new Promise(done => { const e = load(id, true); if (e.state === 'loading') e.waiting.push(done); else done(); }))).then(() => { if (turn === detailT) Live.stop(); }); }
     return false;
   }

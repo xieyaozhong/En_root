@@ -13,7 +13,7 @@ static int texture(const Prim*q,V p,V n,int mat,float*tone){
   V l=mtv(q->R,sub(p,q->c));
   switch(q->pat){
   case 1:{ /* HEM: band [a,b] of length parameter becomes alt material c; thin line at d */
-    float d2,t=bezT(p,q->a,q->b,q->d,&d2);if(t>q->pp[0]&&t<q->pp[1])mat=(int)q->pp[2];if(q->pp[3]>0&&fabsf(t-q->pp[3])<.012f)mat=(int)q->pp[2];
+    float d2,t=bezT(p,q->a,q->b,q->d,&d2);if(t>q->pp[0]&&t<q->pp[1])mat=(int)q->pp[2];if(q->pp[3]<0&&t>.10f&&t<q->pp[0]-.02f){V e=sub(p,bezP(q->a,q->b,q->d,t));if(e.z<0&&fabsf(fabsf(e.x)+q->pp[3])<.42f)mat=(int)q->pp[2];}if(q->pp[3]>0&&fabsf(t-q->pp[3])<.012f)mat=(int)q->pp[2];
     if(q->pp[4]>0&&t>q->pp[4]&&t<q->pp[0]-.03f){V e=sub(p,bezP(q->a,q->b,q->d,t));float a=atan2f(e.x,e.z)*q->pp[5]/TAU;a-=floorf(a);float tt=(t-q->pp[4])/(q->pp[0]-.03f-q->pp[4]);if(fabsf(a-.5f)*2+fabsf(tt-.5f)*2<.62f)mat=(int)q->pp[2];}
     if(q->pp[6]>0&&mat==q->mat){ /* scattered embroidered stars */ V c=bezP(q->a,q->b,q->d,t);V e=sub(p,c);float u;if(q->type==SHEET){V ax=nrm(bezD(q->a,q->b,q->d,t));V sx=nrm(sub(q->R.x,mul(ax,dot(q->R.x,ax))));u=dot(e,sx);}else{float rr=sqrtf(e.x*e.x+e.z*e.z);u=atan2f(e.x,e.z)*rr;}float v=t*len(sub(q->d,q->a));float cs=q->pp[7]>0?q->pp[7]:6;float gx=u/cs,gy=v/cs;int ix=(int)floorf(gx),iy=(int)floorf(gy);float jx=hash3(ix,iy,1)*.28f+.5f,jy=hash3(ix,iy,2)*.28f+.5f;float dx=fabsf(gx-ix-jx)*cs,dy=fabsf(gy-iy-jy)*cs;float sz=.75f+.55f*hash3(ix,iy,5);if(hash3(ix,iy,7)>-.35f&&(dx+dy<sz*1.25f||(dx<.32f&&dy<sz*2.0f)||(dy<.32f&&dx<sz*2.0f)))mat=(int)q->pp[6];}
     break;}
