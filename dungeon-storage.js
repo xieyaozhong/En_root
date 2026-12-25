@@ -154,7 +154,8 @@
       } catch (error) { return fail(error); }
     },
     load() { return serial(() => result(recover())); },
-    consumeEntry(word, cards, initialRun) {
+    /** Starts a run and pays for it with one card. `keep` starts it without touching the collection: the app's cards are never spent. */
+    consumeEntry(word, cards, initialRun, options) {
       let run;
       try { run = snapshot(initialRun); catalog(cards); }
       catch (error) { return Promise.resolve(fail(error)); }
@@ -165,6 +166,10 @@
         run.relationship=relationship(saved.relationship);
         const card = cards.find(item => item.word === word);
         if (!card) fault("UNKNOWN_CARD", "找不到這張卡片，請重新選擇入場卡片。" );
+        if (options && options.keep) {
+          const active = { receipt: { id: newId(), word, rarity: String(card.rarity || "N"), at: Date.now(), remaining: 0 }, run, finished: false, revision: 0 };
+          saved.active = active; write(KEYS.dungeon, saved); return Object.assign(result(saved), { receipt: active.receipt, run });
+        }
         const before = read(KEYS.cards), collection = inventory(before);
         if (!Object.prototype.hasOwnProperty.call(collection, word) || collection[word].count < 1) {
           fault("NO_CARD", "這張卡片已用完，請選擇其他卡片或完成練習取得新卡片。" );

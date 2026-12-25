@@ -12,6 +12,7 @@ A['props-common']={'campfire':(10,220,200,110,140),'training':(11,220,200,110,14
  'mirror':140,'rosebush':(341,240,200,120,140),'crystal':(142,220,220,110,160),'crater':(243,220,200,110,140),'totem':44,'eclipse':145,'starpost':346,'bramble':(47,240,220,120,130),'prismgate':(148,220,260,110,190),'coin':49,'healflower':(50,200,200,100,130),'soulLantern':51,'comet':(352,220,260,110,200),'candles':53}
 B=['thorn','spore','witch','prism','king','hollow','astral','cometqueen','constellation','merchant','healer','smith','cartographer','ferryman','lantern','echo','sentinel','lumina']
 A['props-covers']={b:(1001+i,240,300,120,220) for i,b in enumerate(B) if b not in('cometqueen','cartographer','echo','lumina')}
+A['props-hall']={'lamp':(160,240,320,120,250),'book':(161,220,220,110,150),'sphere':(162,220,240,110,180),'trials':(163,240,300,120,230),'stele':(164,220,260,110,190)}
 def raw(what,id,w,h,ax,ay,tag):
     o=f"{RAW}/prop_{tag.replace('/','-')}.raw";subprocess.run([SCENE,what,str(id),'2','3',o,str(w*2),str(h*2),str(ax*2),str(ay*2)],check=True,stderr=subprocess.DEVNULL);f=open(o,'rb');W,H,n=struct.unpack('3i',f.read(12));L=[np.frombuffer(f.read(W*H*4),np.uint8).reshape(H,W,4) for _ in range(n)];f.close();os.remove(o);return L
 def trim(a,ax,ay,name):

@@ -25,6 +25,7 @@
     combo: '<path d="m3 6 6 6-6 6M10 6l6 6-6 6M17 6l5 6-5 6"/>',
     help: '<path d="M7 2h10l5 5v10l-5 5H7l-5-5V7l5-5Z"/><path d="m8 8 2-2h4l2 2v3l-4 3v1M12 18v.1"/>',
     expand: '<path d="M9 3H3v6M3 3l6 6M15 3h6v6M21 3l-6 6M21 15v6h-6M21 21l-6-6M3 15v6h6M3 21l6-6"/>',
+    menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     pause: '<path d="M5 3h5v18H5V3ZM14 3h5v18h-5V3Z"/>',
     close: '<path d="m5 5 14 14M19 5 5 19"/>',
     music: '<path d="M9 18V5l12-3v13M9 9l12-3M9 18l-3 3H3l-1-2 2-3h5M21 15l-3 3h-3l-1-2 2-3h5"/>',

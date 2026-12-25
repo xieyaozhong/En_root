@@ -16,7 +16,7 @@ for (const [id, d] of Object.entries(LORDS)) { assert.ok(d.tip && d.ult.name.len
 assert.ok(!/toast\([^)]*\.(tip|hint)|banner\([^)]*\.(tip|hint|subtitle)/.test(play)); assert.ok(play.includes('advice()') && !(fight + part('function hud()', 'function touchHud(')).includes('advice('), 'never on the battlefield'); assert.match(html, /class="bossName"><b><\/b><span id="rite"/);
 for (const t of Object.values(Rooms.TRIALS)) assert.ok(t.name && t.hint);
 // The meaning of a word belongs to the word being spelled, or stands in for letters that are hidden.
-assert.match(scene, /!\(focus \|\| veil \|\| hush\)/);
+assert.match(scene, /!\(focus \|\| veil \|\| hush \|\| o\.secret\)/);
 
 // Choices: one idea, its number, and any price.
 const glance = (s, n, id) => { assert.ok(s && s.length <= n, `${id}: ${s}`); assert.ok(!/[。；]$/.test(s), id + ' is a note, not a sentence'); };

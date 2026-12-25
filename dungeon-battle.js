@@ -47,7 +47,7 @@
       this.t = 0; this.clock = 0; this.rest = 0; this.stop = 0; this.slow = { k: 1, t: 0 }; this.freeze = 0; this.events = []; this.id = 1;
       this.foes = []; this.shots = []; this.bolts = []; this.teles = []; this.zones = []; this.props = []; this.waves = []; this.allies = []; this.later = []; this.picks = [];
       this.over = null; this.stage = 'arrive'; this.stageT = 0; this.combo = 0; this.comboT = 0; this.bestCombo = 0; this.word = null; this.lock = null; this.resonant = 0; this.recent = []; this.avoid = o.avoid || new Set(); this.touch = !!o.touch;
-      this.pools = o.pools || Lexicon.pools(); this.stats = { casts: 0, perfect: 0, hurt: 0, kills: 0, dodge: 0, exec: 0, time: 0, letters: 0 };
+      this.pools = o.pools || Lexicon.pools(); this.weigh = o.weigh || null; this.memo = o.memory || null; this.recall = !!o.recall; this.stats = { casts: 0, perfect: 0, hurt: 0, kills: 0, dodge: 0, exec: 0, time: 0, letters: 0 };
       const st = this.room.start, p = run.player;
       this.hero = { x: st.x, y: st.y, r: 13, fx: 0, fy: -1, vx: 0, vy: 0, speed: 0, travel: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDy: -1, charges: 1, inv: 1.1, hurtT: 0, castT: 0, castStyle: '', stagger: 0, dead: false, still: 0, slowT: 0, slowK: 1, bubble: 0, evade: 0, lusterT: 0, ringT: 0, choirT: 0, barrierT: 0 };
       this.hero.charges = this.dashMax = 1 + (relic(run, 'gale') ? 1 : 0) + (Boons.hasMod(run, 'sprint') ? 1 : 0) + star(run, 'stride');
@@ -124,9 +124,23 @@
     ready(k) { const s = this.support[k]; return this.stage === 'fight' && (k === 'ult' ? s.charge >= 100 : s.cd <= 0); }
     supportWord(k) { const s = this.support[k], list = k === 'rune' ? RUNES : WARDS, zh = k === 'rune' ? RUNE_ZH : WARD_ZH, used = this.letters(s), open = list.filter(w => w !== s.word && !used.has(w[0]) && !this.avoid.has(w[0])); s.word = (open.length ? this.pick(open) : this.pick(list)); s.zh = zh[s.word]; s.typed = 0; s.flawed = false; }
     deal(o, level) {
-      const w = Lexicon.deal(this.pools, { level, taken: this.letters(o), avoid: this.avoid, recent: this.recent, random: this.random });
-      o.word = w.word; o.zh = w.zh; o.card = !!w.card; o.root = w.root || ''; o.typed = 0; o.flawed = false; o.t0 = 0; this.recent.push(w.word); if (this.recent.length > 26) this.recent.shift();
+      const T = this.trialState, due = T && T.todo, w = Lexicon.deal(this.pools, { level, taken: due ? new Set(this.foes.filter(f => f !== o && !f.dead && f.word).map(f => f.word[0])) : this.letters(o), avoid: this.avoid, recent: this.recent, random: this.random, weigh: this.weigh });
+      o.word = w.word; o.zh = w.zh; o.kk = w.kk || ''; o.card = !!w.card; o.root = w.root || ''; o.typed = 0; o.flawed = false; o.t0 = 0; o.secret = this.hides(o); o.shown = 1; o.stuck = 0; o.hinted = false; this.recent.push(w.word); while (this.recent.length > this.memory_()) this.recent.shift();
+      if (due) for (const k of ['rune', 'ward']) if (this.support[k].word[0] === w.word[0] && this.word !== this.support[k]) this.supportWord(k);   // a review word always gets its turn
     }
+    /** How many words must pass before one may come back. A short deck comes round sooner. */
+    memory_() { const T = this.trialState; return T && T.todo ? Math.min(26, Math.max(3, T.todo.size - 3)) : 26; }
+    /** A word the player has met before keeps its letters to itself: one at a time, and never when a guardian is counting down. */
+    hides(o) {
+      if (!this.memo || !this.recall || o.kind === 'support' || o.kind === 'prop' || o.exec || o.veil || this.rite) return false; const T = this.trialState, e = this.memo.of(o.word); if (!e) return false;
+      if (T && T.todo) return e.box > 0; return !this.foes.some(f => f !== o && !f.dead && f.word && f.secret) && this.memo.hides(o.word, this.random());
+    }
+    /** Nobody gets stuck on a hidden word: whoever hesitates is shown the next letter, then the one after. */
+    prompt(dt) {
+      const t = this.word || (this.touch ? this.focus() : null); if (!t || !t.secret || !t.word || t.dead) return; t.stuck += dt; const wait = (this.run.difficulty === 'story' ? 2.8 : 4) * (t.hinted ? 0.5 : 1);
+      if (t.stuck > wait && t.shown < t.word.length) { t.stuck = 0; this.reveal(t); }
+    }
+    reveal(t) { t.shown = Math.min(t.word.length, Math.max(t.shown, t.typed) + 1); t.hinted = true; this.emit('hintLetter', { t }); }
     levelFor(f) {
       const e = this.run.difficulty === 'story' ? -0.6 : this.run.difficulty === 'veteran' ? 0.35 : 0, base = f.def.words === undefined ? 0 : f.def.words, r = this.random();
       return clamp(Math.floor(base + this.region * 0.32 + e + r * 0.95), 0, f.kind === 'boss' ? 2 : 3);
@@ -141,7 +155,7 @@
         list.sort((a, b) => this.rank(a) - this.rank(b)); t = this.word = list[0]; void h;
       }
       if (t.word[t.typed] !== ch) { this.slip(t); return 'wrong'; }
-      if (!t.typed || !t.t0) t.t0 = this.clock; t.typed += 1; this.stats.letters += 1; this.lock = t.kind === 'support' ? this.lock : t; this.emit('letter', { t, i: t.typed - 1, n: t.word.length });
+      if (!t.typed || !t.t0) t.t0 = this.clock; t.typed += 1; t.stuck = 0; this.stats.letters += 1; this.lock = t.kind === 'support' ? this.lock : t; this.emit('letter', { t, i: t.typed - 1, n: t.word.length });
       if (t.kind !== 'support') this.spark(t);
       if (this.mod('eraser')) { let best = null, bd = 210; for (const s of this.shots) { const d = hypot(s.x - this.hero.x, s.y - this.hero.y); if (d < bd) { bd = d; best = s; } } if (best) { best.dead = true; this.emit('erase', { x: best.x, y: best.y }); } }
       if (t.dead) { this.word = null; return 'hit'; }
@@ -154,7 +168,7 @@
     slip(t) {
       this.run.stats.mistakes = (this.run.stats.mistakes || 0) + 1;
       if (this.own('revoke') && !(this.revokeT > 0)) { this.revokeT = this.val('revoke'); this.emit('wrong', { t, saved: true }); return; }
-      t.flawed = true; if (this.combo > 0) this.emit('comboLost', { n: this.combo }); this.combo = 0; this.emit('wrong', { t });
+      t.flawed = true; if (t.secret) { t.stuck = 0; this.reveal(t); } if (this.combo > 0) this.emit('comboLost', { n: this.combo }); this.combo = 0; this.emit('wrong', { t });
     }
     /** Something eats letters off a half-spelled word, keeping at least `least`. Touch players spell in pieces, so they lose whole
      *  pieces: half a piece left standing would be a word that no key can continue. */
@@ -185,16 +199,16 @@
     }
     faceTo(t) { const h = this.hero, d = hypot(t.x - h.x, t.y - h.y) || 1; if (h.dashT <= 0) { h.fx = (t.x - h.x) / d; h.fy = (t.y - h.y) / d; } h.aimT = 0.7; }
     release(t) {
-      const run = this.run, len = t.word.length, took = Math.max(0.05, this.clock - t.t0), limit = ((this.touch ? 1.35 : 1.0) + len * (this.touch ? 0.46 : 0.38)) * (1 + star(run, 'intuition') * 0.12), perfect = !t.flawed && took <= limit, h = this.hero;
+      const run = this.run, len = t.word.length, took = Math.max(0.05, this.clock - t.t0), limit = ((this.touch ? 1.35 : 1.0) + len * (this.touch ? 0.46 : 0.38)) * (1 + star(run, 'intuition') * 0.12) * (t.secret ? 1.7 : 1), perfect = !t.flawed && took <= limit, h = this.hero, recalled = !!t.secret && !t.flawed && !t.hinted;
       this.word = null; this.comboT = 7; run.stats.casts += 1; run.stats.correct += 1; run.stats.castTime = (run.stats.castTime || 0) + Math.min(12, took); this.stats.casts += 1; if (perfect) { this.stats.perfect += 1; run.stats.fastCasts += 1; }
       this.combo += 1; this.bestCombo = Math.max(this.bestCombo, this.combo); run.stats.maxCombo = Math.max(run.stats.maxCombo || 0, this.combo); h.castT = 0.34; h.castStyle = t.kind === 'support' ? t.id : 'bolt';
       this.onCast(perfect);
       if (t.kind === 'support') { this.emit('cast', { t, word: t.word, zh: t.zh, perfect, support: t.id }); this[t.id === 'rune' ? 'castRune' : t.id === 'ward' ? 'castWard' : 'castUlt'](perfect); return; }
-      const word = t.word, zh = t.zh, exec = t.exec; this.emit('cast', { t, word, zh, perfect, exec, combo: this.combo });
+      const word = t.word, zh = t.zh, exec = t.exec, step = this.memo ? this.memo.note(word, { clean: !t.flawed, hidden: !!t.secret, hinted: !!t.hinted }) : ''; this.emit('cast', { t, word, zh, kk: t.kk || '', perfect, exec, combo: this.combo, recalled, flawed: !!t.flawed, step }); if (this.trialState && this.trialState.said) this.trialState.said(this, { word, clean: !t.flawed && !t.hinted });
       if (exec) { this.execute(t); return; }
       let dmg = 10 + 2.6 * len + this.power(); if ((run.player.focus || 0) > 0) { run.player.focus -= 1; dmg += 12; } if (relic(run, 'fang') && this.combo >= 3) dmg += 6;
       if (this.mod('polysyllable') && len >= 7) dmg *= 1.55; if (this.mod('staccato') && len <= 4) { dmg *= 1.3; h.dashCd = Math.max(0, h.dashCd - 0.5); }
-      dmg *= 1 + Math.min(12, this.combo) * 0.02 + (this.own('advocate') ? Math.min(20, this.combo) * this.val('advocate') / 100 : 0); if (perfect) dmg *= 1.18 + star(run, 'cadence') * 0.1; const res = this.resonant > 0; if (res) { dmg *= 1.5; this.resonant = 0; }
+      dmg *= 1 + Math.min(12, this.combo) * 0.02 + (this.own('advocate') ? Math.min(20, this.combo) * this.val('advocate') / 100 : 0); if (recalled) dmg *= 1.35; if (perfect) dmg *= 1.18 + star(run, 'cadence') * 0.1; const res = this.resonant > 0; if (res) { dmg *= 1.5; this.resonant = 0; }
       const chance = 0.05 + (perfect ? 0.13 + this.val('lucid') / 100 : 0), sure = h.lusterT > 0, crit = sure || this.random() < chance; if (crit) dmg *= 1.6 + (sure ? this.val('luster') / 100 : 0); if (sure) h.lusterT = 0;
       const shot = { word, len, perfect, crit, res }; this.fire(t, dmg, shot);
       this.count5 += 1; if (this.own('extempore') && this.count5 % 5 === 0) this.after(0.42, () => { if (!t.dead) { this.emit('rewind', { x: h.x, y: h.y }); this.fire(t, dmg * this.val('extempore') / 100, { ...shot, echo: true }); } });
@@ -206,7 +220,7 @@
     endRite(won) { const R = this.rite; if (!R) return; this.rite = null; for (const p of R.list) if (!p.dead) { p.dead = true; p.gone = true; p.word = ''; if (this.word === p) this.word = null; } if (R.f) R.f.guarded = 0; if (this.safe && R.mist) this.safe = null; if (R.beams) for (const q of R.beams) q.dead = true; this.emit('riteEnd', { won: !!won }); }
     glossary(word) { for (const list of this.pools) { const e = list.find(w => w.word === word); if (e) return e.zh; } return ''; }
     /** The target needs a new word unless the spell on its way is certain to finish it. */
-    refill(t, dmg) { t.typed = 0; t.flawed = false; t.t0 = 0; if (t.kind === 'prop') { t.due = (t.due || 0) + 1; if (t.words && t.hp - t.due <= 0) { t.word = ''; t.doomed = 1.6; return; } this.deal(t, t.level || 0); return; } if (!t.boss && dmg >= t.hp + (t.shield || 0) + 6 && !t.broken) { t.word = ''; t.doomed = 1.4; return; } this.deal(t, this.levelFor(t)); }
+    refill(t, dmg) { t.typed = 0; t.flawed = false; t.t0 = 0; t.secret = false; if (t.kind === 'prop') { t.due = (t.due || 0) + 1; if (t.words && t.hp - t.due <= 0) { t.word = ''; t.doomed = 1.6; return; } this.deal(t, t.level || 0); return; } if (!t.boss && dmg >= t.hp + (t.shield || 0) + 6 && !t.broken) { t.word = ''; t.doomed = 1.4; return; } this.deal(t, this.levelFor(t)); }
     fire(t, dmg, s) {
       const n = this.mod('duplex') && !s.echo ? 2 : 1, st = this.staff();
       for (let i = 0; i < n; i++) this.bolts.push({ id: this.id++, kind: 'spell', main: true, first: i === 0, x: st.x, y: st.y, side: n > 1 ? (i ? -1 : 1) : s.choir ? -1 : 0, t, dmg: n > 1 ? dmg * 0.62 : dmg, v: s.echo ? 860 : 1040, life: 2.4, ...s, wait: i * 0.07, school: this.run.combatSchool || 'ember' });
@@ -438,7 +452,7 @@
       dt = clamp(Number(dt) || 0, 0, 0.1); this.rest += dt; let n = 0; while (this.rest >= STEP && n < 7) { this.rest -= STEP; n++; this.step(STEP, input || {}); if (input) input.dash = false; } if (n >= 7) this.rest = 0; return this;
     }
     step(real, input) {
-      this.clock += real; if (this.word && (this.word.dead || !this.word.word || this.word.hidden)) { this.word.typed = 0; this.word = null; } if (this.stop > 0) { this.stop -= real; if (input.dash) this.wantDash = 0.14; return; }
+      this.clock += real; this.prompt(real); if (this.word && (this.word.dead || !this.word.word || this.word.hidden)) { this.word.typed = 0; this.word = null; } if (this.stop > 0) { this.stop -= real; if (input.dash) this.wantDash = 0.14; return; }
       let k = 1; if (this.slow.t > 0) { this.slow.t -= real; k = this.slow.k; } const frozen = this.freeze > 0; if (frozen) this.freeze -= real;
       const dt = frozen ? 0 : real * k, hdt = real * (this.slow.t > 0 ? lerp(1, k, 0.55) : 1); this.t += dt; this.stageT += real;
       for (const s of ['rune', 'ward']) if (this.stage === 'fight' && this.support[s].cd > 0) { this.support[s].cd -= hdt; if (this.support[s].cd <= 0) this.emit('supportReady', { id: s }); }
@@ -640,6 +654,14 @@
    * Starts the fight for the run's current encounter.
    * options: { boss: id, kind: 'battle'|'elite', trial, avoid, touch, pools, room }
    */
+  /** Today's review: a fight that ends when every word of the deck has been spelled without help. A word that went wrong comes back. */
+  function review(b, deck) {
+    b.pools = [[], [], [], []]; for (const w of deck) b.pools[Lexicon.levelOf(w.word)].push(w);
+    b.trialState = { id: 'review', todo: new Map(deck.map(w => [w.word, w])), total: deck.length, first: new Map(), busy: (B, T) => T.todo.size > 0, label: (B, T) => (T.todo.size ? '剩 ' + T.todo.size + ' 字' : ''),
+      said(B, e) { if (!this.first.has(e.word)) this.first.set(e.word, e.clean); if (e.clean) this.todo.delete(e.word); if (!this.todo.size) { B.waves.length = 0; for (const f of B.foes) if (!f.dead) { f.weak = 99; B.stun(f, 9); f.word = ''; f.doomed = 0; } B.after(0.5, () => { for (const f of B.foes) if (!f.dead) B.harm(f, 9999, { kind: 'star' }); }); } },
+      step(B) { if (this.todo.size && !B.waves.length && B.foes.filter(f => !f.dead).length < 3) B.waves.push([{ type: B.pick(species(B.region)) }, { type: B.pick(species(B.region)) }]); } };
+    b.weigh = w => (b.trialState.todo.has(w.word) ? 1 : 0);
+  }
   function create(run, options) {
     const o = options || {}, boss = o.boss || null, room = o.room || (boss ? Rooms.forBoss(boss, run.region) : Rooms.forNode(run)), b = new Battle(run, { ...o, room, boss });
     const p = run.player; if (o.calm) { b.stage = 'calm'; b.over = 'calm'; b.hero.inv = 0; b.path(); return b; } p.shield = Math.max(p.shield || 0, (relic(run, 'shell') ? 18 : 0) + (relic(run, 'lanternwake') ? 12 : 0) + (relic(run, 'moonbrooch') ? 10 : 0) + (run.enemy && run.enemy.omen === 'ward' ? 12 : 0) + star(run, 'ward') * 5);
@@ -647,7 +669,7 @@
       const casts = run.stats.casts, pace = casts >= 6 && run.stats.castTime ? run.stats.castTime / casts : 1.55, def = lords[boss] || {}, hp = BOSS_HP[b.region] * (def.hpk || 1) * clamp(1.55 / pace, 0.68, 1.35) * b.mode.hp * (run.enemy && run.enemy.isNpcBoss ? 0.92 : 1);
       const f = b.spawn(boss, room.cx, room.cy - 130, { boss: true, spawn: 0, idle: 3, maxHp: Math.round(hp), name: run.enemy && run.enemy.name || def.name }); f.ultNext = 20; b.lord = f;
     } else {
-      b.trial = o.trial || 'clear'; if (TRIALS[b.trial]) TRIALS[b.trial](b); if (!b.waves.length && b.trial !== 'guard') b.waves = compose(b, o.kind || 'battle'); if (o.kind === 'elite' && b.trial !== 'captain' && b.trial !== 'clear') { if (!b.waves.length) b.waves.push([]); if (!b.waves[0].some(w => w.elite)) b.waves[0].unshift({ type: b.pick(species(b.region)), elite: true }); }
+      if (o.review) review(b, o.review); b.trial = o.review ? 'review' : o.trial || 'clear'; if (TRIALS[b.trial]) TRIALS[b.trial](b); if (!b.waves.length && b.trial !== 'guard') b.waves = compose(b, o.kind || 'battle'); if (o.kind === 'elite' && b.trial !== 'captain' && b.trial !== 'clear') { if (!b.waves.length) b.waves.push([]); if (!b.waves[0].some(w => w.elite)) b.waves[0].unshift({ type: b.pick(species(b.region)), elite: true }); }
       if (b.waves.length) b.release_(b.waves.shift());
     }
     b.path(); return b;

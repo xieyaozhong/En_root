@@ -10,11 +10,11 @@ miss=[]
 for k in ACT:
     if not os.path.exists(f'{F}/{k}.json'): miss.append(k);continue
     data['actors'][k]=json.load(open(f'{F}/{k}.json'));shutil.copyfile(f'{F}/{k}.webp',f'{D}/{k}.webp')
-for k in ('props-common','props-covers','props-0','props-1','props-2','props-3'):
+for k in ('props-common','props-covers','props-hall','props-0','props-1','props-2','props-3'):
     data['props'][k]=json.load(open(f'{F}/{k}.json'));shutil.copyfile(f'{F}/{k}.webp',f'{D}/{k}.webp')
 B=['thorn','spore','witch','prism','king','hollow','astral','cometqueen','constellation','merchant','healer','smith','cartographer','ferryman','lantern','echo','sentinel','lumina']
 Q=int(os.environ.get('Q','72'))
-for k in [f'room-{r}{p}' for r in range(4) for p in 'abc']+[f'stage-{b}' for b in B]:
+for k in ['hall']+[f'room-{r}{p}' for r in range(4) for p in 'abc']+[f'stage-{b}' for b in B]:
     p=f'{RAW}/{k}.raw';o=f'{D}/{k}.webp'
     if os.path.exists(p) and (not os.path.exists(o) or os.path.getmtime(o)<os.path.getmtime(p) or '-f' in sys.argv): raw(p).convert('RGB').save(o,quality=Q,method=4)
     if not os.path.exists(o): miss.append(k);continue

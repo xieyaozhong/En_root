@@ -15,7 +15,7 @@ const shipped = fs.readdirSync(ROOT).filter(f => /^dungeon-.*\.(js|css)$/.test(f
 for (const f of order) new vm.Script(read(f), { filename: f });
 
 const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map(m => m[1])); for (const [, id] of play.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(ids.has(id) || play.includes(`id="${id}"`), '#' + id + ' exists'); for (const [, id] of play.matchAll(/\b(?:txt|hide|css|put)\('([A-Za-z]+)'/g)) assert.ok(ids.has(id), '#' + id + ' exists');
-assert.match(html, /<html lang="zh-Hant">/); assert.match(html, /user-scalable=no/); assert.match(html, /<noscript>/); assert.ok(play.includes("navigator.locks"), 'two tabs cannot play the same save');
+assert.match(html, /<html lang="zh-Hant" data-edition="web">/); assert.match(html, /user-scalable=no/); assert.match(html, /<noscript>/); assert.ok(play.includes("navigator.locks"), 'two tabs cannot play the same save');
 
 // The help page must not promise keys that the game ignores.
 for (const [text, code] of [['衝刺', "k === ' '"], ['換', "'Tab'"], ['流派', "'Shift'"]]) assert.ok(play.includes(text) && play.includes(code), text);

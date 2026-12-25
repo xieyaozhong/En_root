@@ -63,6 +63,7 @@ static void deco(int k){static int ice,icel,gold2,gold3,grn,grnl;if(!ice){ice=ge
 static void prop(int id){int rg=id/100,k=id%100;reset();envMats(rg);nl=0;static const float am[3]={.50f,.50f,.56f},ky[3]={.66f,.64f,.62f};memcpy(envAmb,am,12);memcpy(envKey,ky,12);envGain=.80f;envFill=.42f;
   if(id>=1000){int b=id-1000;emblem_=b;envMats(AD[b].rg);ownerPalette(&AD[b]);cover(b);return;}
   if(k>=40&&k<60){deco(k-40);return;}
+  if(k>=60&&k<70){hallProp(k-60);return;}
   switch(k){
   case 0:column(0,0,43,82,rg==0);if(rg==1){for(int i=0;i<3;i++)gem(v3(0,24+i*15,21),v3(3,4.6f,1.6f),ident(),S(sGlow));}if(rg==2){crystalc(0,2,.01f,1);gem(v3(0,92,0),v3(7,11,7),roty(.4f),S(sGlow));}if(rg==3){for(int i=0;i<7;i++){float a=i*TAU/7;V c=v3(sinf(a)*21,83,cosf(a)*21);group(.8f);for(int j=0;j<4;j++)ell(add(c,v3(sinf(j*1.6f)*2,1.2f,cosf(j*1.6f)*2)),v3(2.8f,2.4f,2.4f),ident(),i&1?S(sFlower):S(sPage));nogroup();}noisy(ell(v3(0,82,0),v3(20,4,20),ident(),S(sLeaf)),2,.4f);}break;
   case 1:column(0,0,29,62,rg==0);if(rg==1)gem(v3(0,70,0),v3(5,8,5),roty(.4f),S(sGlow));if(rg==2)gem(v3(0,70,0),v3(5,8,5),roty(.4f),S(sGlow));if(rg==3)rosebush(0,3,.72f,5);break;

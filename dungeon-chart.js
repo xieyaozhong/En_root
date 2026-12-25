@@ -61,5 +61,7 @@
     if (nodes > m.best.nodes) { m.best.nodes = nodes; records.push('最遠房間'); } if (perfect > m.best.perfect) { m.best.perfect = perfect; records.push('完美詠唱'); } if (combo > m.best.combo) { m.best.combo = combo; records.push('最高連擊'); }
     return { dust: save(m) ? dust : 0, records, chart: m, again: false };
   }
-  return { KEY, STARS, LINES, describe, load, clean, level, cost, buy, affordable, applyTo, of, worth, award };
+  /** Stardust that was not won in a run: today's review pays a little. */
+  function gift(n) { const m = load(); m.stardust += whole(n); m.total += whole(n); return save(m) ? whole(n) : 0; }
+  return { KEY, STARS, LINES, gift, describe, load, clean, level, cost, buy, affordable, applyTo, of, worth, award };
 });

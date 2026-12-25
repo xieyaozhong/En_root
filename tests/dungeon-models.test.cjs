@@ -46,7 +46,7 @@ for (const [set, p] of Object.entries(D.props)) {
   else assert.ok(bytes(set) > 0, set + ' exists');
 }
 for (const [room, preview] of Object.entries(D.rooms)) {
-  const size = room.startsWith('stage-') ? Rooms.ARENA : Rooms.ROOM; assert.deepEqual(webpSize(room), [size.w * 2, size.h * 2], room + ' is painted at twice the size it is walked');
+  const size = room.startsWith('stage-') ? Rooms.ARENA : room === 'hall' ? Rooms.HALL : Rooms.ROOM; assert.deepEqual(webpSize(room), [size.w * 2, size.h * 2], room + ' is painted at twice the size it is walked');
   assert.ok(preview.startsWith('data:image/') && preview.length < 1200, room + ' has a tiny inline preview');
 }
 assert.ok(frames > 1500, 'the whole cast is animated: ' + frames);

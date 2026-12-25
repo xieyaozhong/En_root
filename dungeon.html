@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-edition="web">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0a0b18"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -8,7 +8,7 @@
   <title>符文地牢｜Word Relic</title>
   <link rel="preload" href="assets/dungeon/fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/dungeon/fonts/jetbrains-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="dungeon-play.css?v=20261224-relic7">
+  <link rel="stylesheet" href="dungeon-play.css?v=20261225-relic8">
 </head>
 <body data-mode="boot">
 <div id="game" aria-label="符文地牢">
@@ -45,15 +45,17 @@
   <div id="cine" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <div id="hall" hidden></div>
   <section id="title" hidden></section>
   <section id="sheet" hidden role="dialog" aria-modal="true"></section>
   <div id="fade"><div class="loader"><i></i><span>點亮星燈中</span></div></div>
   <noscript>這個遊戲需要開啟 JavaScript。</noscript>
 </div>
 <script defer src="cards-data.js"></script><script defer src="cards-extra.js"></script>
-<script defer src="dungeon-story.js?v=20261224-relic7"></script><script defer src="dungeon-chart.js?v=20261224-relic7"></script><script defer src="dungeon-boons.js?v=20261224-relic7"></script><script defer src="dungeon-lexicon.js?v=20261224-relic7"></script><script defer src="dungeon-rooms.js?v=20261224-relic7"></script>
-<script defer src="dungeon-engine.js?v=20261224-relic7"></script><script defer src="dungeon-battle.js?v=20261224-relic7"></script><script defer src="dungeon-foes.js?v=20261224-relic7"></script><script defer src="dungeon-lords.js?v=20261224-relic7"></script>
-<script defer src="dungeon-storage.js?v=20261224-relic7"></script><script defer src="dungeon-audio.js?v=20261224-relic7"></script><script defer src="dungeon-icons.js?v=20261224-relic7"></script>
-<script defer src="dungeon-models-data.js?v=20261224-relic7"></script><script defer src="dungeon-models.js?v=20261224-relic7"></script><script defer src="dungeon-scene.js?v=20261224-relic7"></script><script defer src="dungeon-play.js?v=20261224-relic7"></script>
+<script defer src="dungeon-story.js?v=20261225-relic8"></script><script defer src="dungeon-chart.js?v=20261225-relic8"></script><script defer src="dungeon-boons.js?v=20261225-relic8"></script><script defer src="dungeon-words.js?v=20261225-relic8"></script><script defer src="dungeon-lexicon.js?v=20261225-relic8"></script><script defer src="dungeon-memory.js?v=20261225-relic8"></script><script defer src="dungeon-rooms.js?v=20261225-relic8"></script>
+<script defer src="dungeon-engine.js?v=20261225-relic8"></script><script defer src="dungeon-battle.js?v=20261225-relic8"></script><script defer src="dungeon-foes.js?v=20261225-relic8"></script><script defer src="dungeon-lords.js?v=20261225-relic8"></script>
+<script defer src="dungeon-storage.js?v=20261225-relic8"></script><script defer src="dungeon-audio.js?v=20261225-relic8"></script><script defer src="dungeon-icons.js?v=20261225-relic8"></script>
+<script defer src="dungeon-models-data.js?v=20261225-relic8"></script><script defer src="dungeon-models.js?v=20261225-relic8"></script><script defer src="dungeon-scene.js?v=20261225-relic8"></script>
+<script defer src="dungeon-edition.js?v=20261225-relic8"></script><script defer src="dungeon-study.js?v=20261225-relic8"></script><script defer src="dungeon-hall.js?v=20261225-relic8"></script><script defer src="dungeon-play.js?v=20261225-relic8"></script>
 </body>
 </html>

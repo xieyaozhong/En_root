@@ -12,7 +12,7 @@
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
   const rect = (x, y, a, b) => ({ k: 0, x, y, a, b }), oval = (x, y, a, b) => ({ k: 1, x, y, a, b });
-  const ROOM = { w: 1600, h: 1120 }, ARENA = { w: 1440, h: 1040 };
+  const ROOM = { w: 1600, h: 1120 }, ARENA = { w: 1440, h: 1040 }, HALL = { w: 1200, h: 900 };
   const PLANS = [
     [ // 苔光秘林
       { key: 'room-0a', name: '雙池古庭', fill: 'water', holes: [oval(322, 372, 150, 84), oval(1282, 816, 150, 84)] },
@@ -72,6 +72,17 @@
     captain: { id: 'captain', name: '斬將', hint: '先打倒舉旗的隊長，其他敵人就會潰散' }
   };
 
+  /* The hall of star lamps. Places match tools/forge/hall.h: [x, y, half width, half depth] of everything one cannot walk through. */
+  const HALL_SOLIDS = [[600, 478, 38, 30], [392, 292, 38, 17], [808, 292, 28, 22], [370, 520, 30, 12], [830, 520, 44, 13], [396, 742, 33, 14],
+    [254, 158, 13, 22], [946, 158, 13, 22], [488, 170, 12, 10], [712, 170, 12, 10], [92, 214, 13, 11], [1108, 214, 13, 11],
+    ...[46, 1154].flatMap(x => [[x, 229, 22, 40], [x, 425, 22, 40], [x, 621, 22, 40], [x, 338, 14, 11], [x, 534, 14, 11]]),
+    [528, 836, 8, 7], [672, 836, 8, 7], [304, 410, 8, 7], [896, 410, 8, 7], [300, 636, 8, 7], [900, 636, 8, 7],
+    [822, 700, 50, 13], [740, 748, 18, 13], [822, 752, 20, 17], [924, 716, 18, 8], [716, 804, 15, 8], [946, 790, 11, 9],
+    [1020, 374, 46, 17], [1080, 590, 26, 16], [1012, 628, 14, 9], [170, 401, 33, 13], [116, 440, 11, 9], [232, 382, 10, 8], [150, 612, 19, 10], [200, 592, 9, 8], [212, 804, 32, 11], [1066, 786, 15, 13]];
+  /** Where each thing one can do in the hall stands, and where the travellers one has met wait. */
+  const HALL_SPOTS = { gate: [600, 176], book: [392, 292], sphere: [808, 292], drill: [370, 520], trials: [830, 520], stele: [396, 742], lamp: [600, 478] };
+  const HALL_GUESTS = { lumina: [872, 758], merchant: [958, 398], smith: [972, 610], healer: [196, 446], cartographer: [236, 644], ferryman: [262, 786], lantern: [486, 664], echo: [1010, 794], sentinel: [716, 236] };
+
   function inHole(room, x, y, pad) {
     const m = pad || 0;
     for (const h of room.holes) {
@@ -109,5 +120,9 @@
     const a = ARENAS[id] || { fill: 'stars', holes: [] }, sets = ARENA_FURNITURE[id] || [[]];
     return finish({ key: 'stage-' + id, name: '', region: region || 0, kind: 'arena', boss: id, fill: a.fill, w: ARENA.w, h: ARENA.h, holes: a.holes.map(x => ({ ...x })), solids: solids(sets[0]) }, false);
   }
-  return { PLANS, ARENAS, TRIALS, ROOM, ARENA, forNode, forBoss, inHole, hash };
+  function forHall() {
+    const room = finish({ key: 'hall', name: '星燈大廳', region: 1, kind: 'hall', fill: 'stars', w: HALL.w, h: HALL.h, holes: [], solids: HALL_SOLIDS.map(([x, y, a, b], i) => ({ id: 'hall-' + i, x, y, a, b })) }, false);
+    room.bounds = { l: 40, r: HALL.w - 40, t: 164, b: HALL.h - 48 }; room.start = { x: 600, y: 640 }; room.doors = []; return room;
+  }
+  return { PLANS, ARENAS, TRIALS, ROOM, ARENA, HALL, HALL_SPOTS, HALL_GUESTS, forNode, forBoss, forHall, inHole, hash };
 });
