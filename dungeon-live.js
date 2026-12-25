@@ -117,7 +117,7 @@ else if(ty==3){float t=aP.w,h=t>.5?-.03:.03;P=skirt(aP.x,t,0.,aP.y*1.);vec3 e=sk
 else if(ty==8){float t=aP.w,h=t>.5?-.03:.03,g=aP.x>0.?-.03:.03;P=sheet(aP.x,t,aP.y);vec3 e=(sheet(aP.x+g,t,aP.y)-P)*sign(g),f=(sheet(aP.x,t+h,aP.y)-P)*sign(h);N=cross(e,f)*aP.y;}
 else{vec4 q=normalize(D1);vec3 l=aP.xyz*D2.xyz,m=aN.xyz/max(D2.xyz,vec3(1e-3));if(ty==11){float r,r2,h=brim(aP.xz,r),hx=brim(aP.xz+vec2(.03,0.),r2),hz=brim(aP.xz+vec2(0.,.03),r2);l.y=h+aP.y*G.w*(1.15-.35*r);m=vec3(-(hx-h)/(.03*D2.x),1.,-(hz-h)/(.03*D2.z))*aP.y;}P=D0.xyz+qr(q,l);N=qr(q,m);}
 N=normalize(N+vec3(0.,1e-6,0.));P=vec3(uTurn.x*P.x+uTurn.y*P.z,P.y,-uTurn.y*P.x+uTurn.x*P.z);N=vec3(uTurn.x*N.x+uTurn.y*N.z,N.y,-uTurn.y*N.x+uTurn.x*N.z);}`;
-  const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;\n';
+  const HEAD = '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n';
   // the lamp stands up and to the left of the viewer, whatever way the model faces
   const LAMP = (() => {
     const unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, K = unit([-0.52, 0.70, 0.60]), X = unit([K[2], 0, -K[0]]), Y = [K[1] * X[2], K[2] * X[0] - K[0] * X[2], -K[1] * X[0]];
@@ -131,7 +131,7 @@ vec3 q=P+N*.7-vec3(0.,uSun.x,0.);vS=vec3(dot(q,LX),dot(q,LY),-dot(q,LK))*uSun.y;
 uniform vec4 uSun;void main(){vec3 P,N;place(P,N);vec3 q=P-vec3(0.,uSun.x,0.);gl_Position=vec4(dot(q,LX)*uSun.y,dot(q,LY)*uSun.y,-dot(q,LK)*uSun.y,1.);}`;
   const FSUN = HEAD + 'void main(){}';
   const FS = HEAD + LAMP + `
-in vec3 vN,vC,vS;in vec2 vD;flat in int vI;in float vA;uniform sampler2D uSta,uMat;uniform sampler2DShadow uDark;uniform vec4 uTurn,uSpot;uniform vec4 uF[16];uniform float uSun4;
+in vec3 vN,vC,vS;in vec2 vD;flat in int vI;in float vA;uniform sampler2D uSta,uMat,uDark;uniform vec4 uTurn,uSpot;uniform vec4 uF[16];uniform float uSun4;
 out vec4 oC;const float TAU=6.2831853;
 float h1(uint n){n=(n<<13)^n;return 1.-float((n*(n*n*15731u+789221u)+1376312589u)&0x7fffffffu)/1073741824.;}
 float h3(ivec3 p){return h1(uint(p.x+p.y*57+p.z*131));}
@@ -174,8 +174,9 @@ return mat;}
 vec3 ramp(int m,float t){t=clamp(t,0.,7.);float i=floor(t),f=smoothstep(.12,.88,t-i);return mix(texelFetch(uMat,ivec2(int(i),m),0).rgb,texelFetch(uMat,ivec2(int(min(i+1.,7.)),m),0).rgb,f);}
 void main(){if(vD.y<-.4)discard;vec4 H=texelFetch(uSta,ivec2(vI,0),0),A=texelFetch(uSta,ivec2(vI,1),0),B=texelFetch(uSta,ivec2(vI,2),0);vec3 Q=texelFetch(uSta,ivec2(vI,4),0).xyz;int base=int(H.y);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;tone=0.;lit=false;
 int m=surf(int(H.w),int(H.x),A,B,Q,vC,N,base);float add=tone;vec4 q=texelFetch(uMat,ivec2(9,m),0),w=texelFetch(uMat,ivec2(10,m),0);
-vec3 L=vS*.5+.5;float sh=0.;L.xy=L.xy*uSpot.zw+uSpot.xy;L.z-=uSun4;vec2 px=.9*uSun4*uSpot.zw;for(int j=0;j<4;j++)sh+=texture(uDark,vec3(L.xy+px*vec2(float(j&1)*1.5-.75,float(j>>1)*1.5-.75),L.z));sh*=.25;
-float ao=vA,ndl=dot(N,LK);sh*=smoothstep(-.25,.05,ndl);if(w.z>0.){sh=w.z+(1.-w.z)*sh;ao=.45+.55*ao;}float k=clamp((ndl+w.x)/(1.+w.x),0.,1.),fl=max(dot(N,LF),0.),sky=.5+.5*N.y;vec3 V=vec3(0.,uTurn.w,uTurn.z),hv=normalize(LK+V);float sp=q.x>0.?pow(max(dot(N,hv),0.),q.y)*q.x*(.25+.75*sh):0.;
+float ao=vA,ndl=dot(N,LK),sh=uSun4<0.?.9*smoothstep(-.25,.05,ndl):0.;
+if(uSun4>=0.&&ndl>-.25){vec3 L=vS*.5+.5;vec2 T=(L.xy*uSpot.zw+uSpot.xy)*vec2(textureSize(uDark,0)),f=fract(T);ivec2 b=ivec2(T)-1;L.z-=uSun4;for(int j=0;j<9;j++){ivec2 o=ivec2(j%3,j/3);if(texelFetch(uDark,b+o,0).r>=L.z)sh+=(o.x==0?1.-f.x:o.x==1?1.:f.x)*(o.y==0?1.-f.y:o.y==1?1.:f.y);}sh*=.25*smoothstep(-.25,.05,ndl);}
+if(w.z>0.){sh=w.z+(1.-w.z)*sh;ao=.45+.55*ao;}float k=clamp((ndl+w.x)/(1.+w.x),0.,1.),fl=max(dot(N,LF),0.),sky=.5+.5*N.y;vec3 V=vec3(0.,uTurn.w,uTurn.z),hv=normalize(LK+V);float sp=q.x>0.?pow(max(dot(N,hv),0.),q.y)*q.x*(.25+.75*sh):0.;
 float l=.30*(.55+.75*sky)*ao+.78*k*(.18+.82*sh)*(.55+.45*ao)+.16*fl*ao+w.y,t=l*6.4-.35+sp*3.2;if(lit)t=add;else t+=add;if(q.w>0.&&!lit)t=mix(t,4.6+1.8*max(dot(N,V),0.),min(q.w,1.));
 if(!lit){int kind=int(w.w+.5);float up=dot(N,normalize(vec3(-.12,1.,.18)));if(kind==3)t+=1.5*(smoothstep(.30,.42,up)-smoothstep(.52,.70,up))*(.35+.65*sh)-1.1*smoothstep(.02,-.38,up)+.5*smoothstep(-.55,-.8,up);else if(kind==5)t+=1.25*(smoothstep(.36,.46,up)-smoothstep(.56,.68,up))*(.3+.7*sh);}
 vec3 col=ramp(m,t);if(w.w>3.5&&w.w<4.5&&!lit){float e=smoothstep(.12,.42,k*sh)*(1.-smoothstep(.45,.85,k*sh));col*=mix(vec3(1.),vec3(1.05,.93,.90),e);}float fr=1.-max(dot(N,V),0.),rim=pow(fr,1.7)*clamp(dot(N,LR)*1.5+.1,0.,1.)*q.z*(.35+.65*ao);col=mix(col,vec3(.77,.91,1.),lit?0.:.46*smoothstep(.20,.52,rim));
@@ -207,7 +208,7 @@ o=vec4(c,a);}`;
     return { p, u };
   }
   const texture = (gl, w, h, inner, format, type, data) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, h, 0, format, type, data || null); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; };
-  const SHADE = 256, SHX = 6, SHY = 4;   // shadow sheet: one square cell for each character
+  const SHADE = 256, SHX = 6, SHY = 4;   // shadow sheet: one square cell for each character. Compared by hand: a comparing sampler answers "all dark" on Apple's simulated chip.
   function build(canvas) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !soft });
     if (!gl) throw new Error('no 3D drawing here');
@@ -216,7 +217,6 @@ o=vec4(c,a);}`;
     const g = { gl, canvas, main: program(gl, VS, FS), sun: program(gl, VSUN, FSUN), out: program(gl, VFLAT, FOUT), models: new Map(), w: 0, h: 0, fine: 2, dyn: new Float32Array(ACROSS * 4 * ROWS), dynT: null, empty: gl.createVertexArray() };
     g.dynT = texture(gl, ACROSS, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT);
     g.dark = texture(gl, SHADE * SHX, SHADE * SHY, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     g.sunF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, g.sunF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, g.dark, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('no shadow sheet');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); return g;
@@ -294,7 +294,7 @@ o=vec4(c,a);}`;
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.F); gl.viewport(0, 0, G.w * fine, G.h * fine); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(G.main.p); u = G.main.u; gl.uniform1i(u.uDyn, 0); bind(gl, 3, G.dark, u.uDark);
     for (const q of cells) {
       const m = q.m, k = q.k; gl.viewport(q.x * fine, (G.h - q.y - q.h) * fine, q.w * fine, q.h * fine); bind(gl, 1, m.sta, u.uSta); bind(gl, 2, m.mat, u.uMat); gl.uniform1i(u.uRow, q.row); gl.uniform4f(u.uTurn, q.cy, q.sy, q.cp, q.sp);
-      gl.uniform4f(u.uCell, 2 * k / q.w, 2 * k / q.h, 2 * q.ox / q.w - 1, 1 - 2 * q.oy / q.h); gl.uniform4f(u.uSun, q.sunY, q.sunR, 0, 0); gl.uniform1f(u.uSun4, 0.9 * q.sunR * 0.5); gl.uniform4f(u.uSpot, (q.row % SHX) / SHX, Math.floor(q.row / SHX) / SHY, 1 / SHX, 1 / SHY); gl.uniform4fv(u.uF, faces(q)); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, q.A.ni, gl.UNSIGNED_SHORT, 0);
+      gl.uniform4f(u.uCell, 2 * k / q.w, 2 * k / q.h, 2 * q.ox / q.w - 1, 1 - 2 * q.oy / q.h); gl.uniform4f(u.uSun, q.sunY, q.sunR, 0, 0); gl.uniform1f(u.uSun4, quality.dark ? 0.9 * q.sunR * 0.5 : -1); gl.uniform4f(u.uSpot, (q.row % SHX) / SHX, Math.floor(q.row / SHX) / SHY, 1 / SHX, 1 / SHY); gl.uniform4fv(u.uF, faces(q)); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, q.A.ni, gl.UNSIGNED_SHORT, 0);
     }
     // down to the size shown, with ink lines
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, G.w, G.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(G.out.p); u = G.out.u; bind(gl, 4, G.col, u.uCol); bind(gl, 5, G.aux, u.uAux); gl.uniform1i(u.uFine, fine); gl.bindVertexArray(G.empty);
@@ -345,16 +345,20 @@ o=vec4(c,a);}`;
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.F); out.colour = at.map(([x, y]) => read(Math.floor((c.x + c.w * x) * G.fine), Math.floor((G.h - c.y - c.h * y) * G.fine))); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return out;
   }
   let checked = false;
-  /** Some phones accept every instruction and still paint nonsense.  Draws one known figure, once, and compares it with how it should look. */
+  /** Some phones accept every instruction and still paint nonsense.  Draws one known figure, once, and compares it with how it should look;
+   *  if it is off, tries again without the shadows figures cast on themselves, and gives up only when that is wrong too. */
   function check() {
     const p = DATA.probe, e = p && store.get(p.id); if (checked || !G || !e || e.state !== 'ready') return; checked = true;
-    const got = likeness(p.id); if (!got) return; const off = got.reduce((n, v, i) => n + Math.abs(v - p.grid[i]), 0) / got.length; stats.off = off; if (!(off < 9)) fail('painted wrong by ' + off.toFixed(1));
+    for (;;) {
+      const got = likeness(p.id); if (!got) return; const off = got.reduce((n, v, i) => n + Math.abs(v - p.grid[i]), 0) / got.length; stats.off = off; if (off < 7) return;
+      if (!quality.dark) return fail('painted wrong by ' + off.toFixed(1)); quality.dark = false;
+    }
   }
   /** One character on its own, straight away: for a page of the book rather than for the room. k = points to one model unit. */
   function solo(mem, id, look, k, fine) {
     const e = store.get(id); if (!G || !e || !e.model) return null; const was = quality.fine; quality.fine = fine || was; flush([{ mem, id, A: e.model, look, k, line: null, lineA: 0, lineW: 0, tint: null, tintA: 0, flash: 0, dissolve: 0 }]); quality.fine = was; return G ? mem.cell : null;
   }
-  const quality = { fine: 2 };
+  const quality = { fine: 2, dark: true };
   let again = 0;
   function fail(reason) {
     const was = G; why = reason; G = null; queue = []; if (!was) return;

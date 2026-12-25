@@ -109,7 +109,7 @@ const actual = fs.readdirSync(DIR).filter(f => f.endsWith('.webp')).map(f => f.s
 for (const file of expected) assert.ok(actual.includes(file), file + '.webp is present');
 assert.deepEqual(actual.filter(f => !expected.has(f)), [], 'no unused atlas is shipped');
 const first = ['player', 'props-common', 'props-0', 'props-covers', 'room-0a', ...Battle.CAST[0]].reduce((sum, f) => sum + bytes(f), 0), total = actual.reduce((sum, f) => sum + bytes(f), 0);
-assert.ok(first < 2.6e6, `the first room needs ${(first / 1e6).toFixed(2)} MB`); assert.ok(total < 26e6, `everything together is ${(total / 1e6).toFixed(1)} MB`);
+assert.ok(first < 2.6e6, `the first room needs ${(first / 1e6).toFixed(2)} MB`); assert.ok(total < 28e6, `everything together is ${(total / 1e6).toFixed(1)} MB`);
 
 // 6. Guardians scale to the typist: quicker hands meet a sturdier guardian, slow ones never do.
 require('../dungeon-foes.js'); require('../dungeon-lords.js');

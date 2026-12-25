@@ -27,7 +27,7 @@
   /** Which of the two sheets a model is painted on holds what: a chip that mixes them up shows depth instead of colour. */
   async function paints() {
     const L = window.DungeonLive; if (!L) return; say('live', [L.on, L.why]); L.on || L.start({ soft: true }); const gl = L.gl; if (!gl) return; await L.whenReady(['player']); const err = [];
-    const grid = L.likeness('player'), want = DungeonLiveData.probe.grid; say('likeness', { off: grid && +(grid.reduce((n, v, i) => n + Math.abs(v - want[i]), 0) / grid.length).toFixed(2), got: grid && grid.slice(60, 100), want: want.slice(60, 100) });
+    const want = DungeonLiveData.probe.grid, was = L.quality.dark; for (const dark of [true, false]) { L.quality.dark = dark; const grid = L.likeness('player'); say('likeness', { dark, off: grid && +(grid.reduce((n, v, i) => n + Math.abs(v - want[i]), 0) / grid.length).toFixed(2), got: grid && grid.slice(60, 100), want: want.slice(60, 100) }); } L.quality.dark = was;
     say('sheets', L.inspect('player')); let e; while ((e = gl.getError())) err.push(e); say('glerror', err);
   }
   function fight() {
