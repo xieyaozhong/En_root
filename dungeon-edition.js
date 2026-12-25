@@ -16,7 +16,9 @@
   const root = document.documentElement, asked = /[?&]debug=1/.test(location.search) && (location.search.match(/[?&]edition=(web|app|full)/) || [])[1], id = asked || (['app', 'full'].includes(root.dataset.edition) ? root.dataset.edition : 'web');
   root.dataset.edition = id;
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-  const plugin = name => (global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins[name]) || null, native = () => !!(global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform());
+  const native = () => !!(global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform());
+  /** A part of the phone, or null in a browser: there Capacitor hands out stand-ins that only throw. */
+  const plugin = name => (native() && global.Capacitor.Plugins && global.Capacitor.Plugins[name]) || null;
 
   /* ---------------------------------------------------------------- what is open */
   let owned = !!read(OWNED, {}).owned, price = '', busy = false; const watchers = [];

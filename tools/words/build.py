@@ -44,7 +44,10 @@ def main(cmu_path, freq_path=None):
         for w, mean in items:
             assert re.fullmatch(r'[a-z]+', w) and w not in seen and re.fullmatch(r'\S{1,8}', mean), (w, mean)
             seen.add(w)
-            rows.append((rank.get(w, 60000), w, mean, fixes.get(w) or kk.best(w, cmu[w], cmu, known)))
+            said = fixes.get(w) or kk.best(w, cmu[w], cmu, known)
+            for mark, letter in (('l̩', 'ḷ'), ('n̩', 'ṇ'), ('m̩', 'ṃ')):      # one character each, as Taiwan's dictionaries print them; a loose stroke gets lost in many fonts
+                said = said.replace(mark, letter)
+            rows.append((rank.get(w, 60000), w, mean, said))
         rows.sort()
         lines = [' '.join(r[1:]) for r in rows]
         out.append((name, zh, len(rows), ',\n'.join(','.join(lines[i:i + 8]) for i in range(0, len(lines), 8))))

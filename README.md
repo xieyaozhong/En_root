@@ -83,6 +83,19 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 
 從首頁、卡片圖鑑或字根地圖開啟 `dungeon.html`。全螢幕動作肉鴿：每隻敵人頭上都有一個英文單字，邊走邊閃邊拼，拼完就是一擊。選一張已收藏的單字卡入場（正式冒險用掉一張；練習模式不用卡、也不記錄戰績），穿過四個區域、24 間房、四道封印。
 
+### 大廳
+
+打開遊戲先到「星燈大廳」，每趟冒險結束也回到這裡。點哪裡就走去哪裡，走近或點一下物件就會打開：北門出發、單字本、星盤、今日複習、首領試煉、圖鑑。冒險中遇過的旅人會來大廳作客，每人每天有一個字。右上角的選單可以不用走路。
+
+### 背單字
+
+- **三級單字**：國中 1,512、高中 2,035、進階 1,668，共 5,215 字，附 KK 音標與中文，由常用到少用。隨時能換級，各級進度分開記。
+- **記憶曲線**：拼對往上一格，拼錯退回；七格的間隔是 0、0、1、3、7、14、30 天。到期的字會優先出現在敵人頭上，新字先練熟一打再加。
+- **默寫**：熟的字會藏起字母，憑中文拼出來傷害多三成五；想不起來會自動提示。可在設定關掉。
+- **今日複習**：到期與常錯的 15 個字排成一場短戰鬥，完成得到星塵。
+- **單字本**：待複習、常拼錯、練習中、已熟記、還沒遇到；可遮住中文自己考自己，點喇叭聽發音。
+- 紀錄存在 `enroot_words_v1`，只留在玩家的裝置。
+
 ### 操作
 
 | | 電腦 | 手機 |
@@ -130,12 +143,28 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 | `dungeon-battle.js` | 戰鬥模擬，不含畫面；事件交給畫面與聲音 |
 | `dungeon-foes.js` `dungeon-lords.js` | 魔物與首領的招式 |
 | `dungeon-boons.js` `dungeon-chart.js` | 字根祝福與法杖改造；星盤 |
-| `dungeon-lexicon.js` `dungeon-rooms.js` | 分級單字與字母鍵的切法；房間形狀與戰況 |
+| `dungeon-words.js` `dungeon-memory.js` | 分級單字表（由 `tools/words` 產生）；記憶曲線 |
+| `dungeon-lexicon.js` `dungeon-rooms.js` | 字母鍵的切法與默寫的假選項；房間形狀與戰況 |
+| `dungeon-hall.js` `dungeon-study.js` | 大廳；單字本、複習、級別、關於頁 |
+| `dungeon-edition.js` | 網頁版、手機版、買斷版的差別：試玩範圍、購買、震動、存檔備份 |
+| `dungeon-offline.js` `sw-dungeon.js` `dungeon.webmanifest` | 網頁版的離線遊玩與加入主畫面 |
 | `dungeon-scene.js` `dungeon-play.js` `dungeon-play.css` | 繪圖、鏡頭、特效；操作、介面與選單 |
 | `dungeon-models.js` `dungeon-models-data.js` | 播放 [`tools/forge`](tools/forge/README.md) 產生的圖集 |
 | `dungeon-audio.js` `dungeon-icons.js` `dungeon-story.js` `dungeon-storage.js` | 配樂與音效、圖示、劇情、存檔 |
 
 全部圖檔約 25 MB，依房間分批下載，第一間房約 2.2 MB。加上 `?debug=1` 可在主控台用 `WordRelic` 檢查狀態。
+
+### 三種版本
+
+`dungeon.html` 的 `data-edition` 決定版本；`tools/build.mjs` 會把需要的檔案抄成一份獨立的遊戲。
+
+| 版本 | 用途 | 內容 |
+| --- | --- | --- |
+| `web` | 這個網站 | 全部開放，用「單字練習」抽到的卡入場 |
+| `app` | iOS、Android（見 [`app/`](app/README.md)） | 第一片大地免費，一次購買解鎖全部；字卡用選的，打倒首領會得到新卡 |
+| `full` | itch.io、Steam 等付費下載 | 全部開放：`node tools/build.mjs full` |
+
+隱私權政策 `privacy.html`、支援頁 `support.html`。
 
 ### 驗證
 

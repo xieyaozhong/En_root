@@ -40,11 +40,12 @@ Word Relic card stories are short educational etymology summaries written for th
 
 ## Fonts
 
-Word Relic bundles subsets of three typefaces, each under the SIL Open Font License 1.1 (license texts in `assets/dungeon/fonts`):
+Word Relic bundles subsets of four typefaces, each under the SIL Open Font License 1.1 (license texts in `assets/dungeon/fonts`):
 
 - Cinzel — Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 - JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
-- Noto Serif CJK TC Black, cut down to the characters of the game's headings by `tools/words/title_font.py` — Copyright 2017-2023 Adobe (http://www.adobe.com/) (https://github.com/notofonts/noto-cjk)
+- Noto Serif CJK TC Black, cut down to the characters of the game's headings by `tools/words/fonts.py` — Copyright 2017-2023 Adobe (http://www.adobe.com/) (https://github.com/notofonts/noto-cjk)
+- Noto Sans Medium, cut down to the phonetic symbols by the same tool — Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
 
 ## Word Relic word list
 
