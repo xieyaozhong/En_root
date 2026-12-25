@@ -69,17 +69,18 @@ static int material(uint32_t hex,float spec,float shin,float contrast,float warm
     lab2rgb(q,o);for(int k=0;k<3;k++)m->c[i][k]=(uint8_t)(o[k]*255+.5f);}
   {float q[3]={cl(lab[0]*.30f,.09f,.2f),lab[1]*.4f+.006f,lab[2]*.35f-.028f},o[3];lab2rgb(q,o);for(int k=0;k<3;k++)m->ink[k]=(uint8_t)(o[k]*255+.5f);}
   m->spec=spec;m->shin=shin;m->rim=1;m->wrap=.25f;return nmat++;}
-static int cloth(uint32_t h){return material(h,.05f,8,1.f,1.f);}
-static int leather(uint32_t h){return material(h,.28f,18,1.05f,1.f);}
-static int metal(uint32_t h){int m=material(h,.95f,34,1.35f,1.f);mats[m].wrap=.1f;return m;}
-static int skin(uint32_t h){int m=material(h,.06f,10,.62f,.7f);mats[m].wrap=.6f;mats[m].lift=.13f;mats[m].shf=.62f;return m;}
-static int hairm(uint32_t h){int m=material(h,.42f,14,.95f,.8f);mats[m].wrap=.35f;return m;}
-static int gemm(uint32_t h,float e){int m=material(h,1.2f,40,1.2f,.6f);mats[m].emis=e;mats[m].wrap=.6f;return m;}
-static int glow(uint32_t h,float e){int m=material(h,0,1,.7f,.8f);mats[m].emis=e;mats[m].wrap=1;mats[m].rim=.3f;return m;}
+enum { K_CLOTH=1,K_LEATHER,K_METAL,K_SKIN,K_HAIR,K_GEM,K_GLOW };   /* Mat.tex */
+static int cloth(uint32_t h){int m=material(h,.05f,8,1.f,1.f);mats[m].tex=K_CLOTH;return m;}
+static int leather(uint32_t h){int m=material(h,.28f,18,1.05f,1.f);mats[m].tex=K_LEATHER;return m;}
+static int metal(uint32_t h){int m=material(h,.95f,34,1.35f,1.f);mats[m].wrap=.1f;mats[m].tex=K_METAL;return m;}
+static int skin(uint32_t h){int m=material(h,.06f,10,.62f,.7f);mats[m].wrap=.6f;mats[m].lift=.13f;mats[m].shf=.62f;mats[m].tex=K_SKIN;return m;}
+static int hairm(uint32_t h){int m=material(h,.42f,14,.95f,.8f);mats[m].wrap=.35f;mats[m].tex=K_HAIR;return m;}
+static int gemm(uint32_t h,float e){int m=material(h,1.2f,40,1.2f,.6f);mats[m].emis=e;mats[m].wrap=.6f;mats[m].tex=K_GEM;return m;}
+static int glow(uint32_t h,float e){int m=material(h,0,1,.7f,.8f);mats[m].emis=e;mats[m].wrap=1;mats[m].rim=.3f;mats[m].tex=K_GLOW;return m;}
 
 /* ---------- primitives ---------- */
 enum { ELL,CAP,BOX,SKIRT,TORUS,CYL,BEZ,BLADE,SHEET,STAR,GEM,BRIM };
-typedef struct { int type,mat,grp; float k; V c; M R; V a,b,d; float p[10]; V bc; float br; int ncut; V cn[3]; float cd[3]; float shell; float na,nf; int pat; float pp[8]; float safe; } Prim;
+typedef struct { int type,mat,grp; float k; V c; M R; V a,b,d; float p[10]; V bc; float br; int ncut; V cn[3]; float cd[3]; float shell; float na,nf; int pat; float pp[8]; float safe; float back; } Prim;
 #ifndef MAXP
 #define MAXP 9000
 #endif
@@ -119,6 +120,7 @@ static Prim* hollow(Prim*q,float t){q->shell=t;return q;}
 static Prim* noisy(Prim*q,float a,float f){q->na=a;q->nf=f;q->br+=a;q->safe*=.62f;return q;}
 static Prim* pat(Prim*q,int id,float a,float b,float c,float d){q->pat=id;q->pp[0]=a;q->pp[1]=b;q->pp[2]=c;q->pp[3]=d;return q;}
 static Prim* smooth(Prim*q,float k){q->k=k;return q;}
+static Prim* tuck(Prim*q,float d){q->back=d;return q;}   /* living models only: this part stays behind cloth it pokes through by less than d (or in front, if d<0) */
 
 static inline float smin(float a,float b,float k){float h=fmaxf(k-fabsf(a-b),0.f)/k;return fminf(a,b)-h*h*k*.25f;}
 static float sdRoundCone(V p,V a,V b,float r1,float r2){V ba=sub(b,a);float l2=dot(ba,ba);if(l2<1e-6f)return len(sub(p,a))-r1;float rr=r1-r2,a2=l2-rr*rr;if(a2<=0){return fminf(len(sub(p,a))-r1,len(sub(p,b))-r2);}float il2=1.f/l2;V pa=sub(p,a);float y=dot(pa,ba),z=y-l2;V t=sub(mul(pa,l2),mul(ba,y));float x2=dot(t,t),y2=y*y*l2,z2=z*z*l2;

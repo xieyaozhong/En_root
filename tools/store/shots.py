@@ -26,7 +26,7 @@ SCENES = [('battle', {}, ('拼出來的字，', '都是武器'), '邊閃邊拼�
           ('stars', {}, ('每走一趟，', '都變得更強'), '點亮星盤，下次出發就有用', 'room-3b', (90, 110, 220))]
 
 # A short picture leaves less floor: the same moment, standing a little lower.
-TWEAKS = {('play', 'battle'): {'dy': -20, 'at': {'a': [.16, .5], 'b': [.17, .86], 'c': [.88, .84], 'd': [.75, .55], 'e': [.6, .99]}},
+TWEAKS = {('play', 'battle'): {'dy': -20, 'at': {'a': [.13, .45], 'b': [.17, .86], 'c': [.88, .84], 'd': [.75, .55], 'e': [.6, .99]}},
           ('play', 'boss'): {'off': [-84, 262], 'king': [152, 116]}, ('play', 'recall'): {'dy': 60, 'at': {'a': [.16, .84], 'b': [.86, .92], 'c': [.74, .55]}}}
 
 
@@ -45,7 +45,7 @@ def capture(pw, port, scene, opt, w, h, dpr, out):
     pg = ctx.new_page()
     pref = {'quality': 'high', 'casts': 300, 'difficulty': 'standard', 'seen': {k: 1 for k in ('prologue', 'first', 'hall', 'patrons')}, 'met': {k: 1 for k in ('merchant', 'smith', 'healer', 'cartographer', 'ferryman', 'lantern', 'echo', 'sentinel', 'lumina')}, 'beaten': {'thorn': 71, 'spore': 84, 'witch': 92}}
     ctx.add_init_script("if(!localStorage.getItem('enroot_dungeon_play_v2')){localStorage.setItem('enroot_dungeon_play_v2',%s);localStorage.setItem('enroot_dungeon_meta_v1',%s)}" % (json.dumps(json.dumps(pref)), json.dumps(json.dumps(META))))
-    pg.goto(f'http://127.0.0.1:{port}/dungeon.html?debug=1&edition=full&touch=1')
+    pg.goto(f'http://127.0.0.1:{port}/dungeon.html?debug=1&live=soft&edition=full&touch=1')
     pg.wait_for_function("document.body.dataset.mode==='title'", timeout=60000)
     pg.evaluate("WordRelic.memory.grade=0")
     pg.evaluate((ROOT / 'tools/store/stage.js').read_text('utf8'))

@@ -31,7 +31,7 @@ async function kept(req, name) {
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || r.headers.has('range')) return;
   if (r.mode === 'navigate') { if (/\/dungeon(\.html)?$/.test(u.pathname)) e.respondWith(fresh(r, PAGE, ours)); return; }
-  if (u.pathname.includes('/assets/dungeon/models/')) e.respondWith(kept(r, ART)); else if (u.searchParams.has('v')) { if (u.searchParams.get('v') === V) e.respondWith(kept(r, CODE)); } else if (/\/assets\/(dungeon|app)\/|\/cards-(data|extra)\.js$|\/dungeon\.webmanifest$/.test(u.pathname)) e.respondWith(fresh(r, r));
+  if (/\/assets\/dungeon\/(models|live)\//.test(u.pathname)) e.respondWith(kept(r, ART)); else if (u.searchParams.has('v')) { if (u.searchParams.get('v') === V) e.respondWith(kept(r, CODE)); } else if (/\/assets\/(dungeon|app)\/|\/cards-(data|extra)\.js$|\/dungeon\.webmanifest$/.test(u.pathname)) e.respondWith(fresh(r, r));
 });
 /* An installed game asks for all of its pictures, one after another, so it can be played on a plane. */
 self.addEventListener('message', e => {

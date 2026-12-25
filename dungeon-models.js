@@ -19,6 +19,7 @@
   'use strict';
   const DATA = (root && root.DungeonModelData) || (typeof require === 'function' ? (() => { try { return require('./dungeon-models-data.js'); } catch (e) { return null; } })() : null) || { v: '0', actors: {}, props: {}, rooms: {} };
   const BASE = 'assets/dungeon/models/', ART = 0.5, DEG = 180 / Math.PI;
+  const Live = root && root.DungeonLive;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const num = (v, d) => (Number.isFinite(+v) ? +v : (d || 0));
 
@@ -78,13 +79,16 @@
   }
   const image = key => { const e = entry(key); if (e.state === 'idle') load(key); return e.state === 'ready' ? e.image : null; };
   function status(key) { const e = store.get(key); return e ? e.state : 'idle'; }
+  /** Whether this character is drawn live; its baked picture is then never fetched. */
+  const alive = id => !!(enabled && Live && Live.on && Live.has(id) && !Live.failed(id));
   function whenReady(keys) {
     return Promise.all(keys.filter(Boolean).map(key => new Promise(done => {
+      if (alive(key)) { Live.whenReady([key]).then(ok => { if (!ok[0]) load(key, true); done(ok[0]); }); return; }
       const e = load(key, true);
       if (e.state === 'ready' || e.state === 'error' || !canLoad()) done(e.state === 'ready'); else e.waiting.push(done);
     })));
   }
-  function preload(keys) { for (const key of keys) if (key && (DATA.actors[key] || DATA.props[key] || DATA.rooms[key] !== undefined)) load(key); }
+  function preload(keys) { for (const key of keys) if (key && alive(key)) Live.load(key); else if (key && (DATA.actors[key] || DATA.props[key] || DATA.rooms[key] !== undefined)) load(key); }
 
   /* ---------------------------------------------------------------- *
    * Pose -> frame. Pure apart from the small `anim` memory it is given.
@@ -233,11 +237,104 @@
     return true;
   }
 
+  /* ---------------------------------------------------------------- *
+   * Living models: the same poses, but at any moment and from any side
+   * ---------------------------------------------------------------- */
+  // Seconds for one breath, wingbeat or turn while standing.
+  const BREATH = { slime: 1.5, mushroom: 1.7, golem: 2.9, stardust: 4.6, astrolabe: 6, moth: 0.95, raven: 0.95, starling: 0.9, 'boss-thorn': 3.2, 'boss-prism': 3.4, 'boss-astral': 3.2 };
+  const EASE = { idle: 0.2, walk: 0.16, run: 0.14, chant: 0.16, cast: 0.05, atk: 0.09, dash: 0.05, hurt: 0.05, fall: 0.1 };
+  // A blow lands the instant a word is finished, so the wind-up flashes past and the strike holds.
+  const PACE = { cast: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.28, 0.34, 0.41, 0.5, 0.62, 0.74, 0.86, 0.97]], ally: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.2, 0.29, 0.41, 0.5, 0.59, 0.71, 0.85, 0.97]] };
+  function through(q, [xs, ys]) { let i = 0; while (i < xs.length - 2 && q > xs[i + 1]) i++; return ys[i] + (ys[i + 1] - ys[i]) * clamp((q - xs[i]) / (xs[i + 1] - xs[i]), 0, 1); }
+  function moment(id, name, pose, m, anim) {
+    const time = num(pose.time), act = pose.action, stage = act && act.stage, q = clamp(num(act && act.progress), 0, 1);
+    if (pose.still) return name === 'atk' && stage ? (stage === 'windup' ? 0.38 : stage === 'active' ? 0.52 : 0.8) : name === 'cast' ? 0.46 : name === 'fall' ? 1 : 0;
+    switch (name) {
+      case 'walk': case 'run': return FLYERS.has(id) ? time * 1.35 + m.seed : num(anim.cycle);
+      case 'atk': if (!stage) return through(clamp(num(pose.castProgress), 0, 1), PACE.ally); return stage === 'windup' ? 0.01 + 0.4 * (1 - Math.pow(1 - q, 1.8)) : stage === 'active' ? 0.44 + 0.18 * Math.min(1, q * 1.25) : 0.63 + 0.36 * q;
+      case 'cast': if (stage) return stage === 'windup' ? 0.02 + 0.24 * (1 - Math.pow(1 - q, 1.8)) : stage === 'active' ? 0.3 + 0.22 * Math.min(1, q * 1.25) : 0.54 + 0.42 * q; return through(clamp(num(pose.castProgress), 0, 1), PACE.cast);
+      case 'hurt': return stage === 'stagger' ? 0.42 + 0.12 * Math.sin(time * 9 + m.seed * 6) : clamp(num(pose.hurtProgress), 0, 1);
+      case 'fall': return Math.min(1, clamp(num(pose.hurtProgress), 0, 1) * 2.3);
+      case 'dash': return Math.min(1, (time - num(anim.since)) / 0.18);
+      case 'chant': return time / 0.95;
+      default: return time / (BREATH[id] || 2.4) + m.seed;
+    }
+  }
+  // Wings and stars have no thickness to show: these keep their face or their back towards you, whichever way they fly.
+  const FLAT = { moth: 0.55, stardust: 0.5 };
+  function movement(id, pose, anim, scale) {
+    const A = Live.model(id); let m = anim.live; if (!m || m.id !== id) m = anim.live = { id, mem: {}, clip: '', mix: 0, seed: num(anim.seed, (num(pose.facingX) * 7.3 + num(pose.phase) + num(pose.x) * 0.013 + id.length * 0.37) % 1), sx: 0, sz: 0, vx: 0, vz: 0, spin: 0 };
+    const time = num(pose.time), dt = clamp(time - num(m.time, time), 0, 0.05), name = pose.mode === 'cast' || !pose.action || !pose.action.stage || A.clips.atk || !A.clips.cast ? clipName({ clips: A.clips }, pose) : 'cast'; m.time = time; advance(pose, anim, name, scale);
+    const fresh = m.clip !== name; if (fresh) { m.mix = m.clip ? 1 : 0; m.clip = name; } else m.mix = Math.max(0, m.mix - dt / (EASE[name] || 0.12));
+    // Turning takes a moment, and a body seen exactly from the side shows a little more of its face.
+    let fx = num(pose.facingX, 0), fy = num(pose.facingY, 1); if (Math.hypot(fx, fy) > 0.01) { const a = Math.atan2(fx, fy), q = FLAT[id]; if (q) { m.back = Math.abs(a) > (m.back ? 1.4 : 1.8); const e = m.back ? Math.sign(a) * Math.PI : 0; m.want = e + (a - e) * q; } else m.want = a - 0.24 * Math.sin(a); } if (m.want === undefined) m.want = 0.4; if (m.yaw === undefined) m.yaw = m.want;
+    let d = m.want - m.yaw; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); const step = d * (1 - Math.exp(-dt * (id === 'player' ? 17 : id.startsWith('boss-') ? 7 : 11))); m.yaw += step; if (dt > 0) m.spin += (clamp(step / dt, -9, 9) - m.spin) * Math.min(1, dt * 14);
+    // Cloth and hair hang on springs: they lag behind a start, swing past a stop.
+    if (dt > 0 && pose.x !== undefined) {
+      let vx = (pose.x - num(m.px, pose.x)) / dt, vz = (num(pose.y) - num(m.py, num(pose.y))) / dt; if (Math.hypot(vx, vz) > 900) vx = vz = 0; m.px = pose.x; m.py = num(pose.y);
+      const tx = clamp(-vx * 0.026, -9, 9), tz = clamp(-vz * 0.026, -9, 9); for (let n = 2; n--;) { const h = dt / 2; m.vx += ((tx - m.sx) * 150 - m.vx * 10) * h; m.vz += ((tz - m.sz) * 150 - m.vz * 10) * h; m.sx += m.vx * h; m.sz += m.vz * h; }
+    }
+    const cy = Math.cos(m.yaw), sy = Math.sin(m.yaw), gust = Math.sin(time * 1.3 + m.seed * 6) * 0.5 + Math.sin(time * 2.9 + m.seed * 9) * 0.3, eye = (time + m.seed * 11) % (3.1 + m.seed * 1.7), w = m.mix;
+    return { m, name, look: { clip: name, t: moment(id, name, pose, m, anim), yaw: m.yaw, mix: w * w * (3 - 2 * w), fresh, sway: [cy * m.sx - sy * m.sz + gust, 0, sy * m.sx + cy * m.sz], spin: clamp(-m.spin * 0.055, -0.4, 0.4), blink: !pose.still && eye < 0.11 } };
+  }
+  function drawLive(c, id, pose, anim, scale, o) {
+    if (!Live.ready(id)) { Live.load(id); return false; }
+    const T = c.getTransform(), k = Math.hypot(T.a, T.b), A = Live.model(id), v = movement(id, pose, anim, scale); anim.scale = scale; anim.last = null;
+    const cell = Live.paint(v.m.mem, id, v.look, k * scale, o); if (!cell) return true;
+    c.save();
+    if (T.b === 0 && T.c === 0 && T.a > 0 && T.d > 0) { const z = k * scale * A.scale / cell.k, near = Math.abs(z - 1) < 0.03, f = near ? 1 : z; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = !near; c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, Math.round(T.e - cell.ox * f), Math.round(T.f - cell.oy * f), cell.w * f, cell.h * f); }
+    else { const z = scale * A.scale / cell.k; c.imageSmoothingEnabled = true; c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, -cell.ox * z, -cell.oy * z, cell.w * z, cell.h * z); }
+    c.restore(); return true;
+  }
+  /* ---------------------------------------------------------------- *
+   * Living figures on the page: a traveller who talks to you, a spirit with a gift, a creature in the book
+   * ---------------------------------------------------------------- */
+  // [points to a unit, turn, what stands in the middle, frame] as in tools/forge/stills.py, which paints the still pictures
+  const TALL = [320, 400], WIDE = [440, 440];
+  const FIGURES = { lumina: [6.3, 20, 2.5, 67.5, TALL], merchant: [5.8, 22, 6.1, 47, TALL], healer: [6.2, 18, 2.7, 57.2, TALL], smith: [5.8, 36, 6.8, 38, TALL], cartographer: [5.8, 20, 4.8, 73.4, TALL], ferryman: [6.3, 20, 3.2, 62.6, TALL], lantern: [5.1, 20, 0.9, 50, TALL], echo: [6.2, 20, 2.3, 55.2, TALL], sentinel: [6.1, 20, 1, 62.4, TALL],
+    'patron-ignis': [6.7, 16, 0, 68.5, WIDE], 'patron-unda': [7.26, -14, 0, 58, WIDE], 'patron-lumen': [6.4, 14, 0, 68.6, WIDE], 'patron-umbra': [7.26, -16, 0, 60, WIDE], 'patron-astra': [7.15, 16, 0, 59, WIDE], 'patron-tempus': [6.6, -10, 0, 66.6, WIDE], 'patron-terra': [6.6, 12, 0, 64, WIDE], 'patron-vox': [7.26, 18, 0, 59, WIDE] };
+  const ACTS = { idle: 1, walk: 1, run: 1, chant: 1, atk: 1.15, cast: 0.9, hurt: 0.5, fall: 0.9 };
+  /** Fills `box` with a character that breathes, blinks and can be turned by hand. Returns its handle, or null where only pictures are possible. */
+  function figure(box, name, options) {
+    const o = options || {}, id = DATA.actors[name] || String(name).startsWith('patron-') ? name : resolve(name, o.boss); if (!box || !id || !alive(id)) return null;
+    const view = FIGURES[o.view || name], frame = o.frame || (view ? view[4] : TALL), cv = document.createElement('canvas'), c = cv.getContext('2d'), mem = {}, me = { yaw: (o.yaw === undefined ? (view ? view[1] : 26) : o.yaw) * Math.PI / 180, spin: 0, clip: 'idle', since: 0, held: false, play };
+    let was = 0, seed = (id.length * 0.37) % 1, mix = 0, fresh = false, fit = 0, mid = 0;
+    function play(clip) { me.clip = clip; me.since = -1; fresh = true; mix = 1; }
+    const step = ms => {
+      if (!box.isConnected) return; requestAnimationFrame(step); const now = ms / 1000, dt = Math.min(0.05, now - was); was = now; const A = Live.model(id); if (!Live.on) { cv.remove(); box.classList.remove('live'); return; } if (!A || document.hidden) return;
+      const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const dpr = Math.min(o.fine || 2, root.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      if (me.since < 0) me.since = now; mix = Math.max(0, mix - dt / 0.22); if (!me.held) { me.yaw += me.spin * dt; me.spin *= Math.exp(-dt * 2.4); if (o.turn && Math.abs(me.spin) < o.turn) me.spin = o.turn * Math.sign(me.spin || 1); }
+      let name_ = A.clips[me.clip] ? me.clip : me.clip === 'atk' && A.clips.cast ? 'cast' : 'idle'; const loop = A.clips[name_].loop, len = ACTS[name_] || 1; let t = loop ? (now - me.since) / (name_ === 'idle' ? BREATH[id] || 2.6 : FLYERS.has(id) ? 0.8 : name_ === 'walk' ? 0.95 : 0.7) + (name_ === 'idle' ? seed : 0) : (now - me.since) / len;
+      if (!loop && t > 1.02) { if (name_ === 'fall') { if (t > 2.4) { play('idle'); name_ = 'idle'; } } else { play('idle'); name_ = 'idle'; t = seed; } }
+      const eye = (now + seed * 11) % 3.7, gust = Math.sin(now * 1.1 + seed * 5) * 0.9 + Math.sin(now * 2.3) * 0.4, look = { clip: name_, t, yaw: me.yaw + (o.still ? 0 : Math.sin(now * 0.55) * 0.05), pitch: (o.pitch === undefined ? 8 : o.pitch) * Math.PI / 180, mix: mix * mix * (3 - 2 * mix), fresh, sway: [gust, 0, Math.sin(now * 0.9) * 0.5], spin: clamp(-me.spin * 0.05, -0.4, 0.4), blink: name_ === 'idle' && eye < 0.12, talk: o.talk && now - (me.first || now) < o.talk ? 0.35 + 0.45 * Math.abs(Math.sin(now * 11)) : 0 }; fresh = false; if (!me.first) me.first = now;
+      let k, x, y; if (view && !o.whole) { k = view[0] * W / frame[0]; x = W / 2 - view[2] * k; y = H / 2 + view[3] * k; }
+      else { if (!fit) { const d = new Float32Array(A.N); let up = 40, wide = 20, low = 4; for (const n of ['idle', 'walk', 'atk']) if (A.clips[n]) for (const q of [0, 0.25, 0.5, 0.75]) { Live.sample(A, n, q, d, 0); for (const a of [0, 0.8, 1.6, 2.4]) { const b = Live.bounds(A, d, 0, Math.cos(a), Math.sin(a), 1, 0); up = Math.max(up, b[2]); low = Math.max(low, b[3]); wide = Math.max(wide, b[1], -b[0]); } } fit = [up + 3, wide * 2 + 4, Math.min(low, up * 0.3)]; } const room = H - 32 * dpr; k = Math.min(room * 0.96 / (fit[0] + fit[2]), W * 1.16 / fit[1]); x = W / 2; y = Math.min(room - fit[2] * k, H * 0.5 + fit[0] * k * 0.5); }
+      look.frame = [Math.ceil(x) + 2, Math.ceil(y) + 2, Math.ceil(W - x) + 2, Math.ceil(H - y) + 2]; const cell = Live.solo(mem, id, look, k, 2); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (!cell) return; if (o.whole) { const r = k * clamp(fit[1] * 0.3, 18, 40), g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(4,5,14,.62)'); g.addColorStop(1, 'rgba(4,5,14,0)'); c.save(); c.translate(x, y); c.scale(1, 0.34); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.restore(); } c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, Math.round(x - cell.ox), Math.round(y - cell.oy), cell.w, cell.h); box.classList.add('live');
+    };
+    if (o.hand) { let px = 0; cv.style.touchAction = 'none'; cv.addEventListener('pointerdown', e => { me.held = true; box.classList.add('turned'); px = e.clientX; me.spin = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }); cv.addEventListener('pointermove', e => { if (!me.held) return; const d = e.clientX - px; px = e.clientX; me.yaw += d * 0.011; me.spin = clamp(d * 0.011 / 0.016, -9, 9); }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { me.held = false; }); }
+    box.append(cv); Live.whenReady([id]).then(ok => { if (ok[0]) requestAnimationFrame(step); else cv.remove(); }); return me;
+  }
+  /** Wakes every figure on a page that was just opened: elements with data-live="who". */
+  function enliven(page) { for (const e of page.querySelectorAll('[data-live]')) figure(e, e.dataset.live, { talk: e.dataset.talk ? +e.dataset.talk : 0 }); }
+
+  /** How finely living models are drawn: 2, 1, or 0 for the baked pictures (fetched first, so nobody disappears). */
+  let detailT = 0;
+  function detail(fine) {
+    const turn = ++detailT; if (!Live) return false;
+    if (fine > 0) { Live.quality.fine = fine; return enabled && Live.start({ soft: /[?&]debug=1/.test(root.location.search) && /[?&]live=soft/.test(root.location.search) }); }
+    if (Live.on) { const ids = Live.used().filter(id => DATA.actors[id]); Promise.all(ids.map(id => new Promise(done => { const e = load(id, true); if (e.state === 'loading') e.waiting.push(done); else done(); }))).then(() => { if (turn === detailT) Live.stop(); }); }
+    return false;
+  }
+  /** Call once at the start of a frame: paints all characters asked for during the last one. */
+  function frame() { if (Live && Live.on) Live.flush(); }
+
   /** Draws one actor with its feet at the current origin. Returns true, 'pending' or false (no such model). */
   function draw(c, pose, name, options) {
     const o = options || {}, id = resolve(name, o.boss);
     if (!enabled || !id || !pose || !DATA.actors[id]) return false;
-    const img = image(id), scale = num(o.scale, 1) || 1, anim = pose.anim || (pose.anim = {});
+    const scale = num(o.scale, 1) || 1, anim = pose.anim || (pose.anim = {});
+    if (alive(id)) return drawLive(c, id, pose, anim, scale, o) || 'pending';
+    const img = image(id);
     if (!img) { if (status(id) === 'error') return false; const first = still(id); return first ? drawStill(c, first, id, pose, anim, scale, o) : 'pending'; }
     const pick = o.pick || select(id, pose, anim, scale);
     if (!pick) return false;
@@ -268,14 +365,27 @@
     c.restore();
   }
   /** Freeze the frame an actor is showing now (dash afterimages). */
-  function snapshot(pose) { const a = pose && pose.anim; return a && a.last ? { ...a.last, scale: a.scale || 1 } : null; }
+  function snapshot(pose) {
+    const a = pose && pose.anim, m = a && a.live, cell = m && m.mem.cell;
+    if (cell && alive(m.id) && cell.stamp === Live.stamp) { const cv = document.createElement('canvas'); cv.width = cell.w; cv.height = cell.h; cv.getContext('2d').drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, 0, 0, cell.w, cell.h); return { canvas: cv, ox: cell.ox, oy: cell.oy, k: cell.k / Live.model(m.id).scale / (a.scale || 1), scale: a.scale || 1 }; }
+    return a && a.last ? { ...a.last, scale: a.scale || 1 } : null;
+  }
   function drawSnapshot(c, shot, options) {
+    if (shot && shot.canvas) {
+      const o = options || {}, cv = shot.canvas; if (o.tint && shot.tint !== o.tint) { const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = num(o.tintAlpha, 0.5); g.fillStyle = o.tint; g.fillRect(0, 0, cv.width, cv.height); shot.tint = o.tint; }
+      const z = 1 / shot.k; c.drawImage(cv, -shot.ox * z, -shot.oy * z, cv.width * z, cv.height * z); return true;
+    }
     const img = shot && image(shot.id); if (!img) return false;
     paint(c, img, shot, shot.scale, options || {}); return true;
   }
   /** Weapon tip relative to the feet; `cast` asks for the release frame so a bolt keeps one origin. */
   function tip(pose, cast) {
-    const a = pose && pose.anim, last = a && a.last; if (!last) return null;
+    const a = pose && pose.anim, m = a && a.live, last = a && a.last;
+    if (m && !last && alive(m.id) && Live.ready(m.id)) {
+      const A = Live.model(m.id), p = cast ? Live.tip(A, A.clips.cast ? 'cast' : A.clips.atk ? 'atk' : 'idle', 0.48) : Live.tip(A, m.clip, moment(m.id, m.clip, pose, m, a)), cy = Math.cos(m.yaw), sy = Math.sin(m.yaw), z = -sy * p[0] + cy * p[2], s = (a.scale || 1) * A.scale;
+      return { x: (cy * p[0] + sy * p[2]) * s, y: -Math.abs(p[1] * Math.cos(Live.PITCH) - z * Math.sin(Live.PITCH)) * s };
+    }
+    if (!last) return null;
     let f = last.frame;
     if (cast) {
       const clips = DATA.actors[last.id].clips, list = (clips.cast || clips.atk || {})[last.yaw];
@@ -339,7 +449,7 @@
   function setEnabled(on) { enabled = !!on; try { if (on) root.localStorage.removeItem(PREF); else root.localStorage.setItem(PREF, 'off'); } catch (e) {} return enabled; }
 
   return Object.freeze({
-    data: DATA, resolve, select, draw, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
+    data: DATA, resolve, select, draw, frame, detail, alive, figure, enliven, figures: FIGURES, version: DATA.v + '-' + (Live ? Live.data.v : '0'), live: Live || null, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
     portraitStyle, drawPortrait, hasPortrait, setEnabled,
     supports: (name, boss) => { const id = resolve(name, boss); return enabled && !!(id && DATA.actors[id]); },
     flying: name => FLYERS.has(String(name)) || FLYERS.has('boss-' + name),

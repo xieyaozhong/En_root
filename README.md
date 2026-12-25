@@ -126,6 +126,7 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 - **遺物、道具、四種法杖流派**（熾焰、凝霜、疾風、星輝）沿用舊版，舊存檔的收藏都還在。
 - **星盤**：每趟冒險結束依表現得到星塵（練習減半），永久點亮十二顆星。沿用 `enroot_dungeon_meta_v1`，舊版買過的星位照樣亮著。
 - **旅人與露米娜**：招募旅伴、挑戰、送禮、好感、「星光之約」支線與結局都保留；看過的劇情在圖鑑的「手札」。
+- **圖鑑**：點一下魔物或首領就能近看，用手指轉一圈，也能看牠走動、出招和倒下。
 - **首領試煉**：不用卡，直接挑任何一位首領練習。
 
 ### 存檔
@@ -149,10 +150,13 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 | `dungeon-edition.js` | 網頁版、手機版、買斷版的差別：試玩範圍、購買、震動、存檔備份 |
 | `dungeon-offline.js` `sw-dungeon.js` `dungeon.webmanifest` | 網頁版的離線遊玩與加入主畫面 |
 | `dungeon-scene.js` `dungeon-play.js` `dungeon-play.css` | 繪圖、鏡頭、特效；操作、介面與選單 |
-| `dungeon-models.js` `dungeon-models-data.js` | 播放 [`tools/forge`](tools/forge/README.md) 產生的圖集 |
+| `dungeon-live.js` `dungeon-live-data.js` | 即時算出立體角色：轉身、動作銜接、布料擺動、描邊與陰影。模型檔在 `assets/dungeon/live` |
+| `dungeon-models.js` `dungeon-models-data.js` | 決定每個角色現在該擺什麼姿勢；手機不能畫立體時，改播 [`tools/forge`](tools/forge/README.md) 產生的圖集 |
 | `dungeon-audio.js` `dungeon-icons.js` `dungeon-story.js` `dungeon-storage.js` | 配樂與音效、圖示、劇情、存檔 |
 
-全部圖檔約 25 MB，依房間分批下載，第一間房約 2.2 MB。加上 `?debug=1` 可在主控台用 `WordRelic` 檢查狀態。
+全部圖檔與模型約 25 MB，依房間分批下載：大廳約 1.5 MB，第一間房約 2.3 MB。角色平常只下載立體模型；手機不能畫立體時，才改下載備用的角色圖集。
+
+加上 `?debug=1` 可在主控台用 `WordRelic` 檢查狀態；再加 `&live=soft`，沒有顯示卡的電腦也會畫立體角色。
 
 ### 三種版本
 

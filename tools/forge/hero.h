@@ -11,14 +11,14 @@ static void heroMats(void){
 static void hero(const Pose*o,int L){
   Body b=BODY;Rig rr_;Rig*r=&rr_;rigBuild(&b,o,r);const V cl_=o->cloth;float ph=o->phase;M Rc=r->Rc,Rp=r->Rp,Rh=r->Rh;
   /* legs, boots */
-  for(int i=0;i<2;i++){group(2);cap(r->hp[i],r->kn[i],4.3f,3.2f,H[L].tights);cap(r->kn[i],add(r->an[i],v3(0,3,0)),3.2f,2.5f,H[L].tights);nogroup();boot(r,i,3.25f,H[L].leather,H[L].sole,H[L].trim);
+  for(int i=0;i<2;i++){group(2);tuck(cap(r->hp[i],r->kn[i],3.7f,3.0f,H[L].tights),5);tuck(cap(r->kn[i],add(r->an[i],v3(0,3,0)),3.0f,2.5f,H[L].tights),4);nogroup();boot(r,i,3.25f,H[L].leather,H[L].sole,H[L].trim);
     V kd=nrm(sub(r->kn[i],r->an[i]));gem(add(add(r->an[i],mul(kd,8.6f)),v3(0,0,3.6f)),v3(1.1f,1.5f,.9f),ident(),H[L].trim);}
   /* tunic: ivory under-robe with embroidered hem */
   group(3);ell(CH(0,15.2f,0),v3(7.7f,8.4f,5.4f),Rc,H[L].ivory);ell(CH(0,7.5f,.2f),v3(6.3f,8,4.9f),Rc,H[L].ivory);nogroup();
-  Prim*q=skirt(PE(0,6.5f,.1f),PE(0,-3,.4f),add(PE(0,-15.5f,.8f),mul(cl_,.45f)),6.0f,4.7f,8.8f,7.6f,.55f,7,.75f,ph,0,0,H[L].ivory);pat(q,1,.86f,.95f,H[L].trim,0);
+  Prim*q=skirt(PE(0,6.5f,.1f),PE(0,-3,.4f),add(PE(0,-15.5f,.8f),mul(cl_,.45f)),5.7f,4.4f,8.5f,7.3f,.55f,7,.75f,ph,0,0,H[L].ivory);pat(q,1,.86f,.95f,H[L].trim,0);
   /* long coat, open at the front, bright lining visible inside */
-  float ow=.62f;q=skirt(PE(0,7.4f,-.2f),PE(0,-5,-1.0f),add(PE(0,-24,-2.6f),cl_),6.9f,5.6f,13.2f,11.2f,.60f,6,1.35f,ph+.6f,0,ow,H[L].coat);pat(q,1,.88f,.95f,H[L].trim,0);
-  q=skirt(PE(0,7.2f,-.2f),PE(0,-5,-1.0f),add(PE(0,-23.4f,-2.6f),cl_),6.2f,4.9f,12.2f,10.2f,.45f,6,1.35f,ph+.6f,0,ow*1.02f,H[L].lining);
+  float ow=.62f;q=skirt(PE(0,7.4f,-.2f),PE(0,-5,-1.0f),add(PE(0,-24,-2.6f),cl_),7.2f,5.9f,13.4f,11.4f,.60f,6,1.35f,ph+.6f,0,ow,H[L].coat);pat(q,1,.88f,.95f,H[L].trim,-1.7f);q->pp[4]=.70f;q->pp[5]=14;
+  q=skirt(PE(0,7.2f,-.2f),PE(0,-5,-1.0f),add(PE(0,-23.4f,-2.6f),cl_),6.4f,5.1f,12.3f,10.3f,.45f,6,1.35f,ph+.6f,0,ow*1.02f,H[L].lining);
   /* jacket body with lapels */
   group(2.2f);q=ell(CH(0,16.2f,-.5f),v3(8.7f,8.6f,6.0f),Rc,H[L].coat);cut(q,v3(.0f,0,1),4.2f);q=ell(CH(0,8.6f,-.4f),v3(7.0f,7.2f,5.5f),Rc,H[L].coat);cut(q,v3(0,0,1),3.9f);nogroup();
   for(int s=-1;s<=1;s+=2){sheet(CH(s*3.4f,22.5f,4.0f),CH(s*3.9f,15,6.3f),CH(s*3.6f,6.4f,5.6f),mv(Rc,v3(1,0,-s*.5f)),1.5f,1.9f,1.5f,.42f,0,0,0,0,H[L].coat2);
@@ -28,6 +28,7 @@ static void hero(const Pose*o,int L){
   torus(PE(0,6.6f,0),6.5f,1.35f,mm(Rp,ident()),H[L].leather);P[np-1].p[2]=.42f;box(PE(0,6.6f,6.3f),v3(2.0f,1.7f,.7f),Rp,.4f,H[L].trim);gem(PE(0,6.6f,7.2f),v3(1.0f,1.0f,.6f),Rp,H[L].gem);
   {M R=mm(Rp,euler(0,-.55f,.12f));V c=add(PE(-7.6f,2.4f,3.2f),mul(cl_,.12f));box(c,v3(2.9f,3.9f,1.25f),R,.5f,H[L].book);box(add(c,mv(R,v3(.5f,0,0))),v3(2.75f,3.45f,.85f),R,.2f,H[L].page);box(add(c,mv(R,v3(-1.0f,0,1.3f))),v3(.4f,3.9f,.25f),R,.1f,H[L].trim);star(add(c,mv(R,v3(.7f,0,1.4f))),1.7f,.7f,4,.4f,R,H[L].trim);}
   {V c=add(PE(7.4f,3.0f,2.4f),mul(cl_,.1f));group(1.5f);ell(c,v3(2.2f,2.7f,1.8f),Rp,H[L].leather);nogroup();ball(add(c,v3(0,.6f,1.7f)),.65f,H[L].trim);}
+  {V c=PE(0,3.6f,-7.6f);M B=mm(Rp,roty(PI));star(c,2.9f,1.15f,5,.8f,B,H[L].star);gem(add(c,mv(B,v3(0,0,.8f))),v3(.9f,.9f,.6f),B,H[L].gem);for(int s=-1;s<=1;s+=2)bez(add(c,v3(s*1.6f,.2f,.2f)),PE(s*4.6f,2.6f,-7.4f),PE(s*7.2f,5.0f,-3.6f),.5f,.5f,H[L].trim);}
   /* shoulder capelet with gold edge + brooch */
   q=skirt(CH(0,23.6f,-.4f),CH(0,20,-.6f),add(CH(0,12.6f,-1.0f),mul(cl_,.22f)),4.6f,4.0f,11.6f,8.6f,.55f,5,.65f,ph*.6f,0,.42f,H[L].coat2);pat(q,1,.86f,1.01f,H[L].trim,0);
   for(int s=-1;s<=1;s+=2)star(CH(s*7.6f,17.0f,5.2f),1.9f,.8f,4,.5f,mm(Rc,roty(s*.75f)),H[L].star);
@@ -61,6 +62,7 @@ static void hero(const Pose*o,int L){
   for(int i=0;i<26;i++){float a=i*TAU/26,a2=(i+1)*TAU/26;V e1=HT(18.8f*sinf(a),-1.6f+1.8f*sinf(3*a+.6f+hs*.2f),18.0f*cosf(a)),e2=HT(18.8f*sinf(a2),-1.6f+1.8f*sinf(3*a2+.6f+hs*.2f),18.0f*cosf(a2));cap(e1,e2,.72f,.72f,H[L].trim);}
   group(2.4f);bez(HT(0,0,0),HT(.6f,9.5f,-.6f),HT(-1.2f+hs,13.4f,-3.0f),9.7f,5.3f,H[L].hat);bez(HT(-1.2f+hs,13.2f,-3.0f),HT(-2.6f+hs*1.6f,19.0f,-5.6f),HT(-9.4f+hs*3,18.6f+cl_.y*.2f,-9.0f+cl_.z*.35f),5.2f,1.1f,H[L].hat);nogroup();
   torus(HT(.1f,2.0f,-.05f),9.25f,1.5f,Rt,H[L].band);P[np-1].p[2]=.35f;torus(HT(.1f,3.9f,-.1f),8.75f,.5f,Rt,H[L].trim);torus(HT(0,.5f,0),9.7f,.5f,Rt,H[L].trim);
+  {V k=HT(.2f,2.4f,-10.6f);group(.8f);ball(k,1.7f,H[L].band);for(int s=-1;s<=1;s+=2)ell(add(k,mv(Rt,v3(s*2.7f,.6f,-.2f))),v3(2.7f,1.7f,1.1f),mm(Rt,rotz(s*.35f)),H[L].band);nogroup();for(int s=-1;s<=1;s+=2){Prim*q2=sheet(add(k,mv(Rt,v3(s*.7f,-.6f,-.4f))),add(add(k,mv(Rt,v3(s*2.2f,-3.2f,-5.0f))),mul(cl_,.25f)),add(add(k,mv(Rt,v3(s*3.8f+hs,-9.5f-s*.8f,-5.6f))),mul(cl_,.75f)),mv(Rt,v3(1,0,s*.25f)),.8f,1.35f,1.7f,.35f,0,2,.5f,ph+s,H[L].band);pat(q2,1,.84f,.93f,H[L].trim,0);}}
   star(HT(-2.2f,3.2f,9.9f),4.2f,1.75f,5,1.0f,mm(Rt,euler(-.10f,-.22f,.10f)),H[L].star);gem(HT(-2.4f,3.2f,11.0f),v3(1.2f,1.2f,.9f),Rt,H[L].gem);
   ball(HT(-9.6f+hs*3,18.2f+cl_.y*.2f,-9.0f+cl_.z*.35f),1.7f,H[L].star);
   if(L){/* crescent hair ornament and ribbon */q=torus(HT(-7.6f,3.4f,6.2f),2.6f,.95f,mm(Rt,rotx(PI/2)),H[L].star);cut(q,v3(1,.0f,.2f),1.2f);for(int s=-1;s<=1;s+=2)sheet(HT(-7.8f,2.0f,7.2f),HT(-8.0f+s*2,-1.5f,8.4f),HT(-8.2f+s*3+hs,-6.0f,8.0f),mv(Rt,v3(1,0,.3f)),.7f,1.3f,1.5f,.35f,0,0,0,0,H[L].scarf);}

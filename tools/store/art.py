@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """App icons, splash and store graphics, drawn from the game's own models.
 
-  cd tools/forge && ./build.sh && cd ../store && python3 art.py icons        # writes into app/ and assets/app
-  python3 art.py feature out.png                                             # Google Play feature graphic, 1024x500
+  python3 art.py icons                # writes into app/ and assets/app
+  python3 art.py icon out.png         # the big icon alone
+  python3 art.py feature out.png      # Google Play feature graphic, 1024x500
+
+The figures come from the renderer the game uses (tools/forge/paint.py: needs Playwright and Chrome).
 """
-import math, os, pathlib, struct, subprocess, sys
+import functools, math, os, pathlib, sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 HERE = pathlib.Path(__file__).resolve().parent; ROOT = HERE.parents[1]
-FORGE = os.environ.get('FORGE_WORK', str(ROOT / 'tools/forge/build')) + '/forge'
+sys.path.insert(0, str(ROOT / 'tools/forge'))
+from paint import Studio
 FONT = os.environ.get('TITLE_FONT', '/usr/share/fonts/opentype/noto/NotoSerifCJK-Black.ttc'); TC = 3
 
 
-def model(name, size, ppu, yaw, cx, cy, clip=0, t=.1):
-    out = '/tmp/art.raw'
-    subprocess.run([FORGE, 'portrait', name, str(size), str(ppu), str(yaw), str(cx), str(cy), str(clip), str(t), out], check=True, stderr=subprocess.DEVNULL)
-    with open(out, 'rb') as f:
-        w, h, _ = struct.unpack('3i', f.read(12)); return Image.fromarray(np.frombuffer(f.read(w * h * 4), np.uint8).reshape(h, w, 4), 'RGBA')
+@functools.lru_cache(None)
+def hero(px, ppu, cx, cy, yaw=20, clip='idle', t=.1, name='player'):
+    with Studio(large=[name]) as s: return s.paint([dict(id=name, w=px, h=px, ppu=ppu, cx=cx, cy=cy, yaw=yaw, clip=clip, t=t)])[0]
 
 
 def glow(im, x, y, r, col, a):
@@ -54,10 +56,6 @@ def seal(size, cx, cy, R, alpha=150):
     return lay.resize(size, Image.LANCZOS)
 
 
-def hero(px, ppu, cx, cy, yaw=20, clip=0, t=.1, name='player', up=2):
-    a = model(name, px // up, ppu / up, yaw, cx, cy, clip, t); return a.resize((px, px), Image.NEAREST)
-
-
 def shadowed(im, spr, at, col=(10, 6, 34), blur=16, off=(0, 14)):
     a = spr.split()[3]; sh = Image.new('RGBA', spr.size, col + (0,)); sh.putalpha(a.point(lambda v: int(v * .7))); pad = Image.new('RGBA', im.size, (0, 0, 0, 0)); pad.paste(sh, (at[0] + off[0], at[1] + off[1]), sh); pad = pad.filter(ImageFilter.GaussianBlur(blur))
     im = im.convert('RGBA'); im.alpha_composite(pad); lay = Image.new('RGBA', im.size, (0, 0, 0, 0)); lay.paste(spr, at, spr); im.alpha_composite(lay); return im
@@ -77,7 +75,7 @@ def icon(S=1024, back=True, front=True, scale=1.0, drop=0):
     if back:
         im = night(S, S, S * .60, S * .36); im = im.convert('RGBA'); im.alpha_composite(seal((S, S), S * .5, S * .5, S * .40)); im = glow(im, S * STAFF[0], S * STAFF[1], S * .60, (110, 190, 255), .62).convert('RGBA')
     if front:
-        n = int(S * scale); n -= n % 2; spr = hero(n, 17.4 * n / 1024, 8.5, 70.5, 20, 0, .1); at = ((S - n) // 2, (S - n) // 2 + int(S * drop))
+        n = int(S * scale); n -= n % 2; spr = hero(n, 17.4 * n / 1024, 8.5, 70.5, 20); at = ((S - n) // 2, (S - n) // 2 + int(S * drop))
         im = shadowed(im, spr, at, blur=int(S * .02))
         if back:
             keep = im.copy(); x, y = STAFF; im = glow(im, S * x, S * y, S * .17, (150, 240, 255), .62).convert('RGBA'); im.putalpha(keep.split()[3])
@@ -125,7 +123,7 @@ def words(im, text, x, y, size, fill=(255, 255, 255), anchor='la', shade=(38, 20
 def feature(out):
     W, H = 1024, 500; hall = Image.open(ROOT / 'assets/dungeon/models/hall.webp').convert('RGB').resize((1240, 930), Image.LANCZOS).crop((108, 96, 1132, 596)); im = Image.blend(hall, night(W, H, 760, 220), .34)
     dark = np.zeros((H, W), np.float32); dark[:] = np.clip(1.15 - np.arange(W) / 620, 0, .92); im.paste((9, 8, 30), (0, 0), Image.fromarray((dark * 255).astype(np.uint8), 'L'))
-    im = glow(im, 780, 200, 420, (120, 200, 255), .32).convert('RGBA'); im = shadowed(im, hero(560, 8.6, 4, 52, 16, 3, .45), (500, -26), blur=14); im = glow(im, 872, 74, 130, (150, 240, 255), .7).convert('RGBA')
+    im = glow(im, 780, 200, 420, (120, 200, 255), .32).convert('RGBA'); im = shadowed(im, hero(560, 8.6, 4, 52, 16, 'cast', .45), (500, -26), blur=14); im = glow(im, 872, 74, 130, (150, 240, 255), .7).convert('RGBA')
     im = words(im, '符文地牢', 56, 128, 104, (255, 255, 255), grad=(255, 214, 130)); im = words(im, 'WORD RELIC', 62, 92, 27, (255, 224, 160), face=str(CINZEL) if CINZEL else None, shade=(20, 12, 50)); im = words(im, '拼出來的字，都是武器', 62, 288, 34, (232, 236, 252), shade=(20, 12, 50)); save(im, out, None, True); print(out)
 CINZEL = None
 try:

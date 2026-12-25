@@ -1,7 +1,7 @@
 /* Sets up the moments shown in the stores. Runs inside the real game page (?debug=1); shots.py loads it.
  * The clock is stopped and moved by hand, so every size of picture shows the same moment. */
 (() => {
-  const W = WordRelic, G = W.G, S = W.scene, B = DungeonBoons, E = DungeonEngine, wait = s => new Promise(r => setTimeout(r, s * 1000)), until = async f => { for (let i = 0; i < 400 && !f(); i++) await wait(0.05); };
+  const W = WordRelic, G = W.G, S = W.scene, B = DungeonBoons, E = DungeonEngine, wait = s => new Promise(r => setTimeout(r, s * 1000)), until = async f => { for (let i = 0; i < 1600 && !f(); i++) await wait(0.05); };
   const T = {
     /** Moves the fight on by `s` seconds, sixty small steps a second, exactly as the game does. */
     step(s, input) { const b = G.b; for (let t = 0; t < s - 1e-6; t += 1 / 60) { b.update(1 / 60, input || { mx: 0, my: 0, dash: false }); const l = b.events; b.events = []; for (const e of l) W.react(e); S.dt = 1 / 60; S.update(1 / 60, b, G.view); for (const o of G.view.objects) o.t += 1 / 60; } },
@@ -32,7 +32,7 @@
       T.step(0.25); b.combo = 12; b.comboT = 9; b.support.ult.charge = 78; d.spawn = 5; b.castRune(true); d.spawn = 0; T.step(0.1); b.lock = d; b.faceTo(d); spell('dr', 0.012); b.comboT = 9;
     },
     async boss(o) {
-      G.paused = false; W.startTrial('king'); await T.until(() => G.mode === 'run' && !G.busy && G.b && G.b.lord); await wait(3.4); G.paused = true; const b = G.b, L = b.lord, h = b.hero, P = o.at || {}; T.keep(); G.run.combatSchool = 'astral'; G.run.player.maxHp += 40; L.think = 0; L.task = null; L.act = null; L.wait = 99; L.idle = 99; b.teles.length = 0; b.shots.length = 0; b.foes = b.foes.filter(f => f === L);
+      G.paused = false; W.startTrial('king'); await T.until(() => G.mode === 'run' && !G.busy && G.b && G.b.lord && G.b.stage === 'fight' && G.b.clock > 1); G.paused = true; await wait(0.4); const b = G.b, L = b.lord, h = b.hero, P = o.at || {}; T.keep(); G.run.combatSchool = 'astral'; G.run.player.maxHp += 40; L.think = 0; L.task = null; L.act = null; L.wait = 99; L.idle = 99; b.teles.length = 0; b.shots.length = 0; b.foes = b.foes.filter(f => f === L);
       const off = o.off || [-84, 40], king = o.king || [158, 62]; h.x = b.room.cx + off[0]; h.y = b.room.cy + off[1]; L.x = h.x + king[0]; L.y = h.y + king[1]; S.cam.snap = true; T.step(0.7); L.x = h.x + king[0]; L.y = h.y + king[1]; L.hp = Math.round(L.maxHp * 0.68); L.poise = L.poiseMax * 0.86; L.poiseT = 9; b.combo = 23; b.comboT = 9; b.support.ult.charge = 100; G.run.player.shield = 24; L.face.x = -1; L.wait = 99;
       const a = Math.atan2(h.y - L.y, h.x - L.x); b.cone(L.x, L.y, a, 1.2, 270, 1.2, 1, { owner: L.id }); b.circle(h.x - 96, h.y + 176, 62, 1.4, 1); b.act(L, 'windup', 1.4, {}); T.step(0.55); L.act = L.act || { stage: 'windup', t: 0.6, dur: 1.4 }; L.word = 'legend'; L.zh = '傳說'; L.typed = 0; L.secret = false; b.lock = L; b.faceTo(L); b.bolts.push({ id: b.id++, kind: 'spell', main: true, first: true, x: h.x + 14, y: h.y - 52, side: 0, t: L, dmg: 88, v: 620, life: 2, wait: 0, word: 'crown', len: 5, perfect: true, crit: true, school: 'astral' }); G.run.player.hp = Math.round(G.run.player.maxHp * 0.71); L.face.x = -1; L.face.y = 0.7; spell('le', 0.012); L.face.x = -1; L.face.y = 0.7; b.comboT = 9; b.support.ult.charge = 100;
     },
