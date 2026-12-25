@@ -1,0 +1,3 @@
+# GitHub Pages: the phone app's project is not part of the site.
+exclude:
+  - app
