@@ -1,2 +1,7 @@
 node_modules/
 www/
+
+# The cloud rehearsal writes these
+app.log
+emulator.log
+seen/

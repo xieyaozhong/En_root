@@ -1,8 +1,14 @@
 # 編譯《符文地牢》的手機版。
 # 改到 app/ 時自動檢查；也可以在 GitHub 的 Actions 頁手動執行，跑完在頁面最下方下載 Android 測試檔。
+# 手動執行時勾選「開啟試玩」，會在模擬器裡真的把 App 打開、玩幾分鐘並拍照。
 name: 手機版
 on:
   workflow_dispatch:
+    inputs:
+      look:
+        description: 開啟試玩（在模擬器裡打開 App 並拍照）
+        type: boolean
+        default: false
   push:
     paths: ['app/**', 'tools/build.mjs', '.github/workflows/app.yml']
 permissions:
@@ -14,7 +20,7 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -23,18 +29,43 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci --no-audit --no-fund
         working-directory: app
-      - run: npm run build && npx cap sync android
+      - run: npm run build
         working-directory: app
-      - run: chmod +x gradlew && ./gradlew assembleDebug bundleRelease --no-daemon --stacktrace
+      - if: inputs.look
+        run: python3 look/look.py drive
+        working-directory: app
+      - run: npx cap sync android
+        working-directory: app
+      - run: chmod +x gradlew && ./gradlew assembleDebug ${{ inputs.look && ' ' || 'bundleRelease' }} --no-daemon --stacktrace
         working-directory: app/android
-      - run: ls -la app/android/app/build/outputs/apk/debug app/android/app/build/outputs/bundle/release
-      - uses: actions/upload-artifact@v4
+      - if: ${{ !inputs.look }}
+        uses: actions/upload-artifact@v4
         with:
           name: word-relic-android
           path: |
             app/android/app/build/outputs/apk/debug/app-debug.apk
             app/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 7
+      - name: 在模擬器裡打開
+        if: inputs.look
+        working-directory: app
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          TOOLS=$ANDROID_HOME/cmdline-tools/latest/bin; IMAGE='system-images;android-36;google_apis;x86_64'
+          (yes || true) | $TOOLS/sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | $TOOLS/avdmanager create avd -n look -k "$IMAGE" -d pixel_7 > /dev/null
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd look -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > emulator.log 2>&1 &
+          timeout 400 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell dumpsys webviewupdate | grep -i "current webview" || true
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -c; nohup adb logcat -v raw > app.log 2>&1 &
+          adb shell am start -W -n io.github.xieyaozhong.wordrelic/.MainActivity
+          python3 look/look.py watch app.log seen -- bash -c 'adb exec-out screencap -p > {}' || true
+          adb logcat -d -v brief | grep -iE "FATAL|AndroidRuntime|chromium.*(error|uncaught)" | head -20 || true
+          pip install --quiet --break-system-packages pillow 2>/dev/null || pip install --quiet pillow
+          python3 look/look.py show seen
   ios:
     name: iOS
     runs-on: macos-latest
@@ -45,7 +76,24 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
       - run: npm ci --no-audit --no-fund
         working-directory: app
-      - run: npm run build && npx cap sync ios
+      - run: npm run build
         working-directory: app
-      - run: xcodebuild -version && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+      - if: inputs.look
+        run: python3 look/look.py drive
+        working-directory: app
+      - run: npx cap sync ios
+        working-directory: app
+      - run: xcodebuild -version && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
         working-directory: app/ios/App
+      - name: 在模擬器裡打開
+        if: inputs.look
+        working-directory: app
+        run: |
+          APP=$(find ios/App/build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1); echo "$APP"
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; k=sorted((r for r in d if 'iOS' in r and any('iPhone' in x['name'] for x in d[r])), key=lambda r:[int(n) for n in r.rsplit('iOS-',1)[1].split('-')])[-1]; l=[x for x in d[k] if 'iPhone' in x['name']]; l.sort(key=lambda x:('Pro Max' in x['name'],x['name'])); print(l[-1]['udid']); print(k,l[-1]['name'],file=sys.stderr)")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl install "$UDID" "$APP"
+          nohup xcrun simctl launch --console-pty "$UDID" io.github.xieyaozhong.wordrelic > app.log 2>&1 &
+          python3 look/look.py watch app.log seen -- xcrun simctl io "$UDID" screenshot {} || true
+          grep -iE "error|exception" app.log | head -20 || true
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install --quiet pillow && /tmp/v/bin/python look/look.py show seen

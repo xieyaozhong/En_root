@@ -92,7 +92,9 @@
   /** After a choice: open the doors here, or, in Lumina's story, walk straight into the next scene. Returns true when the room changed. */
   async function onward() { const st = G.run.status; if (st === 'route' || st === 'reward') { layout(); return false; } if (G.run.bondQuest && G.run.bondQuest.active) { await wait(700); await storyBeat(); } await enter(); return true; }
   /** A page of the story between two regions. */
-  function chapter() { return new Promise(done => { const s = Story.storyFor(G.run); sheet('story', `<div class="page"><small>${esc(s.chapter)}</small><h2>${esc(s.title)}</h2><p>${esc(s.text)}</p><button class="btn main" data-go="next">踏進${esc(G.run.regionName)}</button></div>`, { next: turnPage(done) }, { solid: true }); fade(false); }); }
+  /** What the player is about to walk into: the next room's own picture, and who waits at the end of this land. */
+  const vista = run => `<div class="vista"><i style="background-image:url(assets/dungeon/models/${Rooms.forNode(run).key}.webp?v=${M.data.v})"></i><b class="mate" style="${M.portraitStyle(Engine.getBossId(run, run.region))}"></b></div>`;
+  function chapter() { return new Promise(done => { const s = Story.storyFor(G.run); sheet('story', `<div class="page tale">${vista(G.run)}<small>${esc(s.chapter)}</small><h2>${esc(s.title)}</h2><p>${esc(s.text.replace(/([。！？」]) (?=\S)/g, '$1'))}</p><button class="btn main" data-go="next">踏進${esc(G.run.regionName)}</button></div>`, { next: turnPage(done) }, { solid: true }); fade(false); }); }
   /** Leaves a story page through black, so the old room never flashes up between the page and the next room. */
   function turnPage(done) { let gone = false; return async () => { if (gone) return; gone = true; sfx('door'); await fade(true); closeSheet(true); done(); }; }
 
@@ -315,9 +317,9 @@
   }
   /** Redraws whatever lies over the hall after something in it changed. */
   function titleMenu() { if (G.mode === 'title') Hall.intro(); else if (G.mode === 'hall') Hall.furnish(); }
-  /** The gate: on with the journey that is waiting, or out on a new one. */
+  /** The gate: on with the journey that is waiting, or out on a new one. The very first time there is nothing to choose but the words. */
   function atGate() {
-    const a = Hall.waiting(); if (!a) { if (memory.grade === null) Study.gradeSheet(() => { closeSheet(true); departSheet(); }, true); else departSheet(); return; } const r = a.run;
+    const a = Hall.waiting(), go = () => { closeSheet(true); if (novice() && (Edition.standalone || !(own => own.ok && own.cards.length)(Storage.listOwned(cards)))) begin(!Edition.standalone); else departSheet(); }; if (!a) { if (memory.grade === null) Study.gradeSheet(go, true); else go(); return; } const r = a.run;
     sheet('gate', `<div class="menu"><small>${esc(Hall.where(r))}</small><h2>冒險還沒結束</h2><p class="dim">生命 ${Math.ceil(r.player.hp)} / ${r.player.maxHp}　祝福 ${(r.boons || []).length}</p><button class="btn main" data-go="on">繼續冒險</button><button class="btn" data-go="drop">放棄，重新出發</button><button class="btn quiet" data-go="x">再待一會兒</button></div>`, { on: resume, x: () => closeSheet(), drop: () => notice('放棄這趟冒險？', Edition.standalone ? '禮物、好感和單字進度都會保留。' : '已經用掉的入場卡不會退還；禮物、好感和單字進度會保留。', [['留下來', closeSheet, 'main'], ['放棄', async () => { if (!(await claim())) { toast('另一個分頁正在冒險。'); return; } await Storage.load(); const q = await Storage.abandonRun(a.receipt.id); if (!q.ok) { toast(q.error); return; } closeSheet(true); G.saved = await Storage.load(); if (letGo) { letGo(); letGo = null; holding = false; } titleMenu(); atGate(); }]]) }, { esc: closeSheet });
   }
   /** Out through the gate: a card, a grade of words, a difficulty. On the site a card is spent; in the app it is chosen and kept. */

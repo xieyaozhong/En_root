@@ -29,6 +29,10 @@ if (edition === 'app') {
   cpSync(core, join(out, 'capacitor.js')); writeFileSync(join(out, 'app-bridge.js'), `/* Names the native parts the game may use; see dungeon-edition.js. */\nfor (const name of ${JSON.stringify(PLUGINS)}) if (window.Capacitor && !window.Capacitor.Plugins[name]) window.Capacitor.registerPlugin(name);\n`);
   html = html.replace('<script defer src="cards-data.js">', '<script defer src="capacitor.js"></script><script defer src="app-bridge.js"></script>\n<script defer src="cards-data.js">');
 }
+if (edition === 'full') { // opened by a double click, a page may read pictures from its folder but not typefaces: those go into the style sheet
+  html = html.replace(/^.*rel="preload".*\n/gm, ''); const css = join(out, 'dungeon-play.css');
+  writeFileSync(css, readFileSync(css, 'utf8').replace(/url\((assets\/dungeon\/fonts\/[\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${readFileSync(join(out, f)).toString('base64')})`));
+}
 writeFileSync(join(out, 'index.html'), html);
 
 let n = 0, bytes = 0; (function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f), s = statSync(p); if (s.isDirectory()) walk(p); else { n++; bytes += s.size; } } })(out);
