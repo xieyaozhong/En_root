@@ -64,9 +64,11 @@ jobs:
           adb logcat -c; nohup adb logcat -v raw > app.log 2>&1 &
           adb shell am start -W -n io.github.xieyaozhong.wordrelic/.MainActivity
           python3 look/look.py watch app.log seen -- bash -c 'adb exec-out screencap -p > {}' || true
+          pkill -f 'adb logcat' || true
           adb logcat -d -v brief | grep -iE "FATAL|AndroidRuntime|chromium.*(error|uncaught)" | head -20 || true
           pip install --quiet --break-system-packages pillow 2>/dev/null || pip install --quiet pillow
           python3 look/look.py show seen
+          adb emu kill || true
   ios:
     name: iOS
     runs-on: macos-latest
@@ -94,7 +96,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; k=sorted((r for r in d if 'iOS' in r and any('iPhone' in x['name'] for x in d[r])), key=lambda r:[int(n) for n in r.rsplit('iOS-',1)[1].split('-')])[-1]; l=[x for x in d[k] if 'iPhone' in x['name']]; l.sort(key=lambda x:('Pro Max' in x['name'],x['name'])); print(l[-1]['udid']); print(k,l[-1]['name'],file=sys.stderr)")
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
           xcrun simctl install "$UDID" "$APP"
-          nohup xcrun simctl launch --console-pty "$UDID" io.github.xieyaozhong.wordrelic > app.log 2>&1 &
+          for i in 1 2 3; do xcrun simctl io "$UDID" screenshot /tmp/warm.png > /dev/null 2>&1; sleep 5; done   # a phone that has just started is slow to pose
+          nohup xcrun simctl launch --console-pty "$UDID" io.github.xieyaozhong.wordrelic > app.log 2>&1 < /dev/null & APP_PID=$!
           python3 look/look.py watch app.log seen -- xcrun simctl io "$UDID" screenshot {} || true
+          xcrun simctl terminate "$UDID" io.github.xieyaozhong.wordrelic || true; kill $APP_PID || true; xcrun simctl shutdown "$UDID" || true
           grep -iE "error|exception" app.log | head -20 || true
           python3 -m venv /tmp/v && /tmp/v/bin/pip install --quiet pillow && /tmp/v/bin/python look/look.py show seen

@@ -18,7 +18,7 @@ def drive():
     page.write_text(t.replace('</body>', '<script defer src="look.js"></script>\n</body>'), 'utf8')
 
 
-def watch(log, out, cmd, limit=240):
+def watch(log, out, cmd, limit=420):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     seen, start, lines = set(), time.time(), 0
