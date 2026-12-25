@@ -296,12 +296,12 @@
   const ACTS = { idle: 1, walk: 1, run: 1, chant: 1, atk: 1.15, cast: 0.9, hurt: 0.5, fall: 0.9 };
   /** Fills `box` with a character that breathes, blinks and can be turned by hand. Returns its handle, or null where only pictures are possible. */
   function figure(box, name, options) {
-    const o = options || {}, id = DATA.actors[name] || String(name).startsWith('patron-') ? name : resolve(name, o.boss); if (!box || !id || !alive(id)) return null;
+    const o = options || {}, id = DATA.actors[name] || String(name).startsWith('patron-') ? name : resolve(name, o.boss); if (!box || !id) return null; if (!alive(id)) return o.whole ? flat(box, id, o) : null;
     const view = FIGURES[o.view || name], frame = o.frame || (view ? view[4] : TALL), cv = document.createElement('canvas'), c = cv.getContext('2d'), mem = {}, me = { yaw: (o.yaw === undefined ? (view ? view[1] : 26) : o.yaw) * Math.PI / 180, spin: 0, clip: 'idle', since: 0, held: false, play };
-    let was = 0, seed = (id.length * 0.37) % 1, mix = 0, fresh = false, fit = 0, mid = 0;
-    function play(clip) { me.clip = clip; me.since = -1; fresh = true; mix = 1; }
+    let gone = false, was = 0, seed = (id.length * 0.37) % 1, mix = 0, fresh = false, fit = 0, mid = 0;
+    function play(clip) { me.clip = clip; me.since = -1; fresh = true; mix = 1; if (o.show) o.show(clip); }
     const step = ms => {
-      if (!box.isConnected) return; requestAnimationFrame(step); const now = ms / 1000, dt = Math.min(0.05, now - was); was = now; const A = Live.model(id); if (!Live.on) { cv.remove(); box.classList.remove('live'); return; } if (!A || document.hidden) return;
+      if (gone || !box.isConnected) return; requestAnimationFrame(step); const now = ms / 1000, dt = Math.min(0.05, now - was); was = now; const A = Live.model(id); if (!Live.on) { gone = true; cv.remove(); box.classList.remove('live'); if (o.whole) flat(box, id, o, me); return; } if (!A || document.hidden) return;
       const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const dpr = Math.min(o.fine || 2, root.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       if (me.since < 0) me.since = now; mix = Math.max(0, mix - dt / 0.22); if (!me.held) { me.yaw += me.spin * dt; me.spin *= Math.exp(-dt * 2.4); if (o.turn && Math.abs(me.spin) < o.turn) me.spin = o.turn * Math.sign(me.spin || 1); }
       let name_ = A.clips[me.clip] ? me.clip : me.clip === 'atk' && A.clips.cast ? 'cast' : 'idle'; const loop = A.clips[name_].loop, len = ACTS[name_] || 1; let t = loop ? (now - me.since) / (name_ === 'idle' ? BREATH[id] || 2.6 : FLYERS.has(id) ? 0.8 : name_ === 'walk' ? 0.95 : 0.7) + (name_ === 'idle' ? seed : 0) : (now - me.since) / len;
@@ -313,6 +313,19 @@
     };
     if (o.hand) { let px = 0; cv.style.touchAction = 'none'; cv.addEventListener('pointerdown', e => { me.held = true; box.classList.add('turned'); px = e.clientX; me.spin = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }); cv.addEventListener('pointermove', e => { if (!me.held) return; const d = e.clientX - px; px = e.clientX; me.yaw += d * 0.011; me.spin = clamp(d * 0.011 / 0.016, -9, 9); }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { me.held = false; }); }
     box.append(cv); Live.whenReady([id]).then(ok => { if (ok[0]) requestAnimationFrame(step); else cv.remove(); }); return me;
+  }
+  /** The close-up on a device that cannot draw it live: the baked pictures, which know a front, a back and both sides. */
+  function flat(box, id, o, handle) {
+    const def = DATA.actors[id]; if (!enabled || !def) return null; const cv = document.createElement('canvas'), c = cv.getContext('2d'), anim = {}, me = handle || { yaw: 0.45, clip: 'idle', since: -1, held: false, play: k => { me.clip = k; me.since = -1; if (o.show) o.show(k); } };
+    let up = 30, wide = 20; for (const n of ['idle', 'walk', 'atk', 'cast']) for (const set of Object.values(def.clips[n] || {})) for (const f of set) { up = Math.max(up, -f[5] * ART); wide = Math.max(wide, -f[4] * ART, (f[4] + f[2]) * ART); }
+    const step = ms => {
+      if (!box.isConnected) return; requestAnimationFrame(step); const now = ms / 1000, w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, root.devicePixelRatio || 1); if (!w || !h || document.hidden) return; const W = Math.round(w * dpr), H = Math.round(h * dpr); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      if (me.since < 0) me.since = now; const t = now - me.since, k = me.clip, hit = k === 'atk' && !def.clips.atk, foot = H - 40 * dpr, z = Math.min(foot * 0.94 / up, W * 0.98 / (wide * 2)); if (k === 'fall' && t > 2.4 || k === 'atk' && t > 1.15) me.play('idle');
+      const pose = { mode: k === 'fall' ? 'fallen' : hit ? 'cast' : 'idle', castProgress: clamp(t / 0.9, 0, 1), hurtProgress: clamp(t / 1.6, 0, 1), action: k === 'atk' && !hit ? t < 0.5 ? { stage: 'windup', progress: t / 0.5 } : t < 0.75 ? { stage: 'active', progress: (t - 0.5) / 0.25 } : { stage: 'recover', progress: (t - 0.75) / 0.4 } : null, facingX: Math.sin(me.yaw), facingY: Math.cos(me.yaw), time: now, moving: k === 'walk' ? 1 : 0, speed: 60, travel: k === 'walk' ? t * 44 : 0, anim };
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.setTransform(z, 0, 0, z, Math.round(W / 2), Math.round(Math.min(foot, H * 0.5 + up * z * 0.5))); if (draw(c, pose, id, {}) === true) box.classList.add('live');
+    };
+    let px = 0; cv.style.touchAction = 'none'; cv.addEventListener('pointerdown', e => { me.held = true; px = e.clientX; box.classList.add('turned'); try { cv.setPointerCapture(e.pointerId); } catch (x) {} }); cv.addEventListener('pointermove', e => { if (me.held) { me.yaw += (e.clientX - px) * 0.011; px = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { me.held = false; });
+    box.append(cv); requestAnimationFrame(step); return me;
   }
   /** Wakes every figure on a page that was just opened: elements with data-live="who". */
   function enliven(page) { for (const e of page.querySelectorAll('[data-live]')) figure(e, e.dataset.live, { talk: e.dataset.talk ? +e.dataset.talk : 0 }); }

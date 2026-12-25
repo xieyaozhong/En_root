@@ -358,15 +358,17 @@
   function lookSheet(id, tab) {
     const boss = !!REGION_OF.hasOwnProperty(id), d = boss ? Lords[id] : Foes[id], back = () => codexSheet(tab), row = Object.keys(boss ? REGION_OF : BEASTS), next = n => lookSheet(row[(row.indexOf(id) + n + row.length) % row.length], tab);
     sheet('look', `<div class="panel" style="--c:${d.color}"><header><h2>${esc(d.name)}</h2><button class="round" data-go="x" aria-label="回圖鑑">${icon('close')}</button></header><div class="stage"><i class="mate" style="${M.portraitStyle(id)}"></i><button class="page-l" data-go="prev" aria-label="上一個">‹</button><button class="page-r" data-go="next" aria-label="下一個">›</button><small>拖曳可以轉動</small></div><p class="lookText">${esc(boss ? d.tip : BEASTS[id])}</p><div class="acts">${[['idle', '站著'], ['walk', boss ? '走動' : '移動'], ['atk', '出招'], ['fall', '倒下']].map(([k, n]) => `<button class="btn${k === 'idle' ? ' on' : ''}" data-go="act" data-arg="${k}">${n}</button>`).join('')}</div></div>`,
-      { x: back, prev: () => next(-1), next: () => next(1), act: (k, el) => { if (!me) return; me.play(k); sheetEl.querySelectorAll('[data-go=act]').forEach(b => b.classList.toggle('on', b === el)); sfx('pick', { step: 3 }); } }, { esc: back, nofocus: true, wide: true, keys: { arrowleft: () => next(-1), arrowright: () => next(1) } });
-    const box = sheetEl.querySelector('.stage'), me = M.figure(box, id, { boss, whole: true, hand: true, turn: 0.35, pitch: 12 }); if (!me) sheetEl.querySelectorAll('.acts,.stage small').forEach(b => b.remove());
+      { x: back, prev: () => next(-1), next: () => next(1), act: k => { if (me) { me.play(k); sfx('pick', { step: 3 }); } } }, { esc: back, nofocus: true, wide: true, keys: { arrowleft: () => next(-1), arrowright: () => next(1) } });
+    const box = sheetEl.querySelector('.stage'), me = M.figure(box, id, { boss, whole: true, hand: true, turn: 0.35, pitch: 12, show: k => box.querySelector('canvas') && sheetEl.querySelectorAll('[data-go=act]').forEach(b => b.classList.toggle('on', b.dataset.arg === k)) }); if (!me) sheetEl.querySelectorAll('.acts,.stage small').forEach(b => b.remove());
   }
 
   /* ---------------------------------------------------------------- *
    * Size, quality, and the clock
    * ---------------------------------------------------------------- */
   // From the finest picture to the lightest: how sharp the room is, and how finely the living models are drawn (0 = baked pictures).
-  const LEVELS = [[3, 2], [2, 2], [2, 1], [1.5, 0], [1, 0]], FIXED = { high: 0, mid: 2, low: 4 }; let level = pref.level && pref.level[0] === M.version ? clamp(pref.level[1], 0, 4) : 0;
+  const LEVELS = [[3, 2], [2, 2], [2, 1], [1.5, 0], [1, 0]], FIXED = { high: 0, mid: 2, low: 4 }; 
+  // A phone that was only busy once gets the finer picture back: the next two visits try one step better before the level is believed.
+  const kept = pref.level && pref.level[0] === M.version ? pref.level : [M.version, 0, 0]; let level = clamp(kept[1] - ((kept[2] || 0) < 2 ? 1 : 0), 0, 4);
   function applyQuality() { const q = FIXED[pref.quality], [s, fine] = LEVELS[q === undefined ? level : q]; M.detail(fine); scene.setQuality(s); }
   /** Phones keep some of the edge for the camera and the home bar; the controls already stay out of it, and so must the words. */
   const edge = document.createElement('div'); edge.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(edge);
@@ -374,7 +376,7 @@
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
   if (!G.touch) addEventListener('touchstart', () => { if (G.touch) return; G.touch = true; document.body.classList.add('touching'); $('touch').hidden = G.mode !== 'run'; if (G.b) { G.b.touch = true; G.b.avoid = avoid(); } fit(); }, { once: true, passive: true });
   let lastT = 0, slowT = 0, n = 0, sum = 0, warm = 0;
-  function pace(dt) { if (pref.quality !== 'auto' || document.hidden) return; if (warm < 60) { warm++; return; } sum += dt; n++; if (sum < 1.5) return; const avg = sum / n; n = 0; sum = 0; if (avg > 0.0265 && level < 4) { slowT++; if (slowT >= 2) { level++; slowT = 0; warm = 0; applyQuality(); pref.level = [M.version, level]; store.set(PREF, pref); } } else slowT = 0; }
+  function pace(dt) { if (pref.quality !== 'auto' || document.hidden) return; if (warm < 60) { warm++; return; } sum += dt; n++; if (sum < 1.5) return; const avg = sum / n; n = 0; sum = 0; if (avg > 0.0265 && level < 4) { slowT++; if (slowT >= 2) { level = Math.min(4, level + (avg > 0.045 ? 2 : 1)); slowT = 0; warm = 30; applyQuality(); pref.level = [M.version, level, kept[1] === level ? (kept[2] || 0) + 1 : 0]; store.set(PREF, pref); } } else slowT = 0; }
   function near(b) { const V = G.view, h = b.hero; let best = null, bd = 1e9; if (b.stage === 'fight' || G.sheet || G.busy) { V.near = null; for (const o of V.objects) o.near = false; return; } for (const o of V.objects) { if (!o.reach || (o.kind === 'door' && !o.open)) continue; const d = Math.hypot(o.x - h.x, o.y + (o.kind === 'door' ? 26 : 0) - h.y); if (d < o.reach && d < bd) { bd = d; best = o; } } for (const o of V.objects) o.near = o === best; V.near = best; if (!best) return; if (G.mode === 'hall') return; if (best.kind === 'door' && Math.abs(best.x - h.x) < 34 && h.y < best.y + 14 && best.t > 0.7) takeDoor(best.route); else if (best.touch && best.t > 0.5) { if (!best.met) { best.met = true; best.act(); } } }
   function frame(now) {
     requestAnimationFrame(frame); const raw = Math.min(0.1, Math.max(0, (now - lastT) / 1000)); lastT = now; const b = G.b; if (!b) return; pace(raw); const dt = Math.min(0.05, raw), live = !G.sheet && !G.paused && !G.busy;
