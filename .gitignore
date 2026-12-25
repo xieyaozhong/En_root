@@ -1,3 +1,6 @@
 # 建模工具的暫存檔
 tools/forge/build/
 __pycache__/
+
+# 打包結果
+dist/

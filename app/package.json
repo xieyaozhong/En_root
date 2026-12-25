@@ -1,0 +1,28 @@
+{
+  "name": "word-relic-app",
+  "version": "2.0.0",
+  "private": true,
+  "description": "《符文地牢》iOS 與 Android 版",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node ../tools/build.mjs app",
+    "sync": "npm run build && cap sync",
+    "ios": "npm run sync && cap open ios",
+    "android": "npm run sync && cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3",
+    "@capgo/native-purchases": "9.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

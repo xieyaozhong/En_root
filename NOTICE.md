@@ -40,7 +40,54 @@ Word Relic card stories are short educational etymology summaries written for th
 
 ## Fonts
 
-Word Relic bundles Latin subsets of two typefaces, each under the SIL Open Font License 1.1 (license texts in `assets/dungeon/fonts`):
+Word Relic bundles subsets of three typefaces, each under the SIL Open Font License 1.1 (license texts in `assets/dungeon/fonts`):
 
 - Cinzel — Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
 - JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+- Noto Serif CJK TC Black, cut down to the characters of the game's headings by `tools/words/title_font.py` — Copyright 2017-2023 Adobe (http://www.adobe.com/) (https://github.com/notofonts/noto-cjk)
+
+## Word Relic word list
+
+The words of the game (`tools/words/*.txt`, `dungeon-words.js`) were chosen for it and their Chinese meanings were written for it; no TOEIC or exam list above is part of the game. Grades follow common Taiwanese junior-high, senior-high and advanced usage.
+
+The KK pronunciations are derived from the CMU Pronouncing Dictionary (https://github.com/cmusphinx/cmudict):
+
+```
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+The order in which new words appear follows word frequencies consulted in ECDICT (https://github.com/skywind3000/ECDICT, MIT License); none of its text is included.
+
+Everything the game bundles is listed again in `assets/dungeon/licenses.txt`, which its About page shows.

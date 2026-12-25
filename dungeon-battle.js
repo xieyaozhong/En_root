@@ -658,7 +658,7 @@
   function review(b, deck) {
     b.pools = [[], [], [], []]; for (const w of deck) b.pools[Lexicon.levelOf(w.word)].push(w);
     b.trialState = { id: 'review', todo: new Map(deck.map(w => [w.word, w])), total: deck.length, first: new Map(), busy: (B, T) => T.todo.size > 0, label: (B, T) => (T.todo.size ? '剩 ' + T.todo.size + ' 字' : ''),
-      said(B, e) { if (!this.first.has(e.word)) this.first.set(e.word, e.clean); if (e.clean) this.todo.delete(e.word); if (!this.todo.size) { B.waves.length = 0; for (const f of B.foes) if (!f.dead) { f.weak = 99; B.stun(f, 9); f.word = ''; f.doomed = 0; } B.after(0.5, () => { for (const f of B.foes) if (!f.dead) B.harm(f, 9999, { kind: 'star' }); }); } },
+      said(B, e) { if (!deck.some(w => w.word === e.word)) return; if (!this.first.has(e.word)) this.first.set(e.word, e.clean); if (e.clean) this.todo.delete(e.word); if (!this.todo.size) { B.waves.length = 0; for (const f of B.foes) if (!f.dead) { f.weak = 99; B.stun(f, 9); f.word = ''; f.doomed = 0; } B.after(0.5, () => { for (const f of B.foes) if (!f.dead) B.harm(f, 9999, { kind: 'star' }); }); } },
       step(B) { if (this.todo.size && !B.waves.length && B.foes.filter(f => !f.dead).length < 3) B.waves.push([{ type: B.pick(species(B.region)) }, { type: B.pick(species(B.region)) }]); } };
     b.weigh = w => (b.trialState.todo.has(w.word) ? 1 : 0);
   }

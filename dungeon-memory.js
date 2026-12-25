@@ -13,7 +13,7 @@
   if (root) root.DungeonMemory = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
-  const KEY = 'enroot_words_v1', STEP = [0, 0, 1, 3, 7, 14, 30], TOP = STEP.length - 1, LEARNED = 5, FRONT = 24, DAY = 86400000, ACTIVE = 20;
+  const KEY = 'enroot_words_v1', STEP = [0, 0, 1, 3, 7, 14, 30], TOP = STEP.length - 1, LEARNED = 5, FRONT = 24, YOUNG = 12, DAY = 86400000, ACTIVE = 20;
   const whole = n => Number.isInteger(n) && n >= 0, plain = v => v && typeof v === 'object' && !Array.isArray(v);
   /** A stored word is [box, due day, clean spellings in full view, right, wrong, day of the last step up]. */
   function sane(raw) {
@@ -55,11 +55,15 @@
     /** Should this word hide its letters now? `luck` (0-1) lets words that are not due yet do it now and then. */
     hides(word, luck) { const e = this.data.words[word]; return !!e && e[0] >= 1 && (e[1] <= this.today() ? true : e[0] >= 2 && luck < 0.3); }
 
-    /** How much each word of these pools wants to be met now. New words arrive a few at a time, commonest first. */
+    /** How much each word of these pools wants to be met now. New words arrive commonest first, and only a trickle of them
+     *  while a dozen of the same length are still new to the player: meeting a word again teaches more than meeting another. */
     weigh(pools) {
-      const t = this.today(), W = this.data.words, fresh = new Set();
-      for (const list of pools) { let n = 0; for (const w of list) { if (W[w.word]) continue; if (w.card) { fresh.add(w.word); continue; } if (n < FRONT) { n += 1; fresh.add(w.word); } } }
-      return w => { const e = W[w.word]; if (!e) return fresh.has(w.word) ? 1 : 0; const weak = e[4] >= 2 && e[0] < 3 ? 1.5 : 0; if (e[0] === 0) return 2 + weak; if (e[1] <= t) return 3 + weak; return e[0] >= LEARNED ? 0.08 : 0.2; };
+      const t = this.today(), W = this.data.words, fresh = new Map();
+      for (const list of pools) {
+        let n = 0, young = 0; for (const w of list) { const e = W[w.word]; if (e && e[0] === 0) young += 1; } const eager = young < YOUNG ? 1 : 0.12;
+        for (const w of list) { if (W[w.word]) continue; if (w.card) { fresh.set(w.word, 1); continue; } if (n < FRONT) { n += 1; fresh.set(w.word, eager); } }
+      }
+      return w => { const e = W[w.word]; if (!e) return fresh.get(w.word) || 0; const weak = e[4] >= 2 && e[0] < 3 ? 1.5 : 0; if (e[0] === 0) return 3 + weak; if (e[1] <= t) return 3 + weak; return e[0] >= LEARNED ? 0.08 : 0.2; };
     }
 
     /* ---------------------------------------------------------------- lists for the word book */

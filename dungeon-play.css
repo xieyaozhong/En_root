@@ -1,5 +1,6 @@
 /* Word Relic — the page is the game. Ink, old gold, and the colour of whichever root is speaking. */
 @font-face{font-family:"WR Mono";font-weight:700;font-display:swap;src:url(assets/dungeon/fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"WR Title";font-weight:900;font-display:swap;src:url(assets/dungeon/fonts/noto-serif-tc-title-900.woff2) format("woff2")}
 @font-face{font-family:"WR Roman";font-weight:700;font-display:swap;src:url(assets/dungeon/fonts/cinzel-latin-700-normal.woff2) format("woff2")}
 :root{--ink:#0b0d1c;--ink2:#141831;--ink3:#1e2444;--line:rgba(214,190,130,.34);--gold:#ffe0a0;--text:#eef1fb;--dim:#a9b2d0;--red:#ff5c68;--title:"WR Title","Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;--serif:"WR Title","Noto Serif TC","Songti TC","Source Han Serif TC","PMingLiU",serif;--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;--mono:"WR Mono","SFMono-Regular",Menlo,Consolas,monospace;--roman:"WR Roman",Georgia,serif;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}

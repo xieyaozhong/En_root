@@ -1,0 +1,51 @@
+# 編譯《符文地牢》的手機版。
+# 改到 app/ 時自動檢查；也可以在 GitHub 的 Actions 頁手動執行，跑完在頁面最下方下載 Android 測試檔。
+name: 手機版
+on:
+  workflow_dispatch:
+  push:
+    paths: ['app/**', 'tools/build.mjs', '.github/workflows/app.yml']
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci --no-audit --no-fund
+        working-directory: app
+      - run: npm run build && npx cap sync android
+        working-directory: app
+      - run: chmod +x gradlew && ./gradlew assembleDebug bundleRelease --no-daemon --stacktrace
+        working-directory: app/android
+      - run: ls -la app/android/app/build/outputs/apk/debug app/android/app/build/outputs/bundle/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: word-relic-android
+          path: |
+            app/android/app/build/outputs/apk/debug/app-debug.apk
+            app/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+        working-directory: app
+      - run: npm run build && npx cap sync ios
+        working-directory: app
+      - run: xcodebuild -version && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+        working-directory: app/ios/App

@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.xieyaozhong.wordrelic",
+  "appName": "符文地牢",
+  "webDir": "www",
+  "backgroundColor": "#0a0b18",
+  "zoomEnabled": false,
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false },
+  "android": { "backgroundColor": "#0a0b18" },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "launchShowDuration": 0, "backgroundColor": "#0a0b18", "showSpinner": false },
+    "SystemBars": { "insetsHandling": "native", "hidden": true, "style": "DARK" }
+  }
+}
