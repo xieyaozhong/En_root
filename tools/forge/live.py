@@ -21,6 +21,7 @@ for k in ('slime','mushroom','wisp','eye','stardust','astrolabe'): S[k]=(k,1.06,
 for k in ('knight','shade'): S[k]=(k,1.04,BASE)
 S['golem']=('golem',1.12,BASE);S['moth']=('moth',1.,BASE)
 for k in ('raven','starling'): S[k]=(k,.96,BASE)
+for k in ('ignis','unda','lumen','umbra','astra','tempus','terra','vox'): S['patron-'+k]=('p-'+k,1.,[(IDLE,8,1)])
 def read(p):
     b=open(p,'rb').read();assert b[:4]==b'WRL1';nu,nv,ni,nm,nk,nc=struct.unpack('6i',b[4:28]);o=28
     clips=[struct.unpack('3i',b[o+i*12:o+i*12+12]) for i in range(nc)];o+=nc*12

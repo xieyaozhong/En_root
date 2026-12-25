@@ -45,7 +45,7 @@ def capture(pw, port, scene, opt, w, h, dpr, out):
     pg = ctx.new_page()
     pref = {'quality': 'high', 'casts': 300, 'difficulty': 'standard', 'seen': {k: 1 for k in ('prologue', 'first', 'hall', 'patrons')}, 'met': {k: 1 for k in ('merchant', 'smith', 'healer', 'cartographer', 'ferryman', 'lantern', 'echo', 'sentinel', 'lumina')}, 'beaten': {'thorn': 71, 'spore': 84, 'witch': 92}}
     ctx.add_init_script("if(!localStorage.getItem('enroot_dungeon_play_v2')){localStorage.setItem('enroot_dungeon_play_v2',%s);localStorage.setItem('enroot_dungeon_meta_v1',%s)}" % (json.dumps(json.dumps(pref)), json.dumps(json.dumps(META))))
-    pg.goto(f'http://127.0.0.1:{port}/dungeon.html?debug=1&edition=full&touch=1')
+    pg.goto(f'http://127.0.0.1:{port}/dungeon.html?debug=1&live=soft&edition=full&touch=1')
     pg.wait_for_function("document.body.dataset.mode==='title'", timeout=60000)
     pg.evaluate("WordRelic.memory.grade=0")
     pg.evaluate((ROOT / 'tools/store/stage.js').read_text('utf8'))

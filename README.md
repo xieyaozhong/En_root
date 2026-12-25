@@ -149,7 +149,8 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 | `dungeon-edition.js` | 網頁版、手機版、買斷版的差別：試玩範圍、購買、震動、存檔備份 |
 | `dungeon-offline.js` `sw-dungeon.js` `dungeon.webmanifest` | 網頁版的離線遊玩與加入主畫面 |
 | `dungeon-scene.js` `dungeon-play.js` `dungeon-play.css` | 繪圖、鏡頭、特效；操作、介面與選單 |
-| `dungeon-models.js` `dungeon-models-data.js` | 播放 [`tools/forge`](tools/forge/README.md) 產生的圖集 |
+| `dungeon-live.js` `dungeon-live-data.js` | 即時算出立體角色：轉身、動作銜接、布料擺動、描邊與陰影。模型檔在 `assets/dungeon/live` |
+| `dungeon-models.js` `dungeon-models-data.js` | 決定每個角色現在該擺什麼姿勢；手機不能畫立體時，改播 [`tools/forge`](tools/forge/README.md) 產生的圖集 |
 | `dungeon-audio.js` `dungeon-icons.js` `dungeon-story.js` `dungeon-storage.js` | 配樂與音效、圖示、劇情、存檔 |
 
 全部圖檔約 25 MB，依房間分批下載，第一間房約 2.2 MB。加上 `?debug=1` 可在主控台用 `WordRelic` 檢查狀態。

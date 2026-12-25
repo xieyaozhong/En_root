@@ -88,12 +88,12 @@ static void cutUp(int id,const Prim*q,int fine){tol=mats[q->mat].emis>.4f?.05f:q
     V k=nrm(v3(q->cn[0].x*q->a.x,q->cn[0].y*q->a.y,q->cn[0].z*q->a.z));(void)k;float rr=sqrtf(1-e*e);
     if(q->shell>0){/* open bowl: rim and inside */float in=1-2*q->shell/fminf(q->a.x,fminf(q->a.y,q->a.z));float ri=sqrtf(fmaxf(in*in-e*e,.0004f));m=0;PR(rr,e,0,1);PR(ri,e,0,1);lathe(id,F.y,F.x,F.z,n,pr,m,0);m=0;float a2=asinf(cl(e/in,-1,1));for(int j=0;j<=hh;j++){float a=a2+(-PI/2-a2)*j/hh;float c=j==hh?0:cosf(a);PR(c*in,sinf(a)*in,-c,-sinf(a));}lathe(id,F.y,F.x,F.z,n,pr,m,0);}
     else{m=0;PR(rr,e,0,1);PR(rr*.5f,e,0,1);PR(0,e,0,1);lathe(id,F.y,F.x,F.z,n,pr,m,0);}break;}
-  case CAP:{float ra=q->p[0],rb=q->p[1],L=len(sub(q->b,q->a));if(L<.02f)L=.02f;float sn=cl((ra-rb)/L,-.999f,.999f),ph=asinf(sn);int n=seg(fmaxf(ra,rb)),e=n/4<2?2:n/4;if(fine){int f=(int)ceilf(TAU*fmaxf(ra,rb)/CELL);if(f>n)n=f>48?48:f;e=n/4;}int mid=fine?(int)ceilf(L/CELL):1;if(mid>22)mid=22;if(mid<1)mid=1;
+  case CAP:{float ra=q->p[0],rb=q->p[1],L=len(sub(q->b,q->a));if(L<.02f)L=.02f;float sn=cl((ra-rb)/L,-.999f,.999f),ph=asinf(sn);int n=seg(fmaxf(ra,rb)),e=n/4<2?2:n/4;if(fine){int f=(int)ceilf(TAU*fmaxf(ra,rb)/CELL);if(f>n)n=f>48?48:f;e=n/4;}int mid=fine?(int)ceilf(L/CELL):(int)ceilf(L/9);if(mid>22)mid=22;if(mid<1)mid=1;
     for(int j=0;j<=e;j++){float a=-PI/2+(ph+PI/2)*j/e;float c=j==0?0:cosf(a);PR(c,sinf(a)*ra/L,c,sinf(a));}
     for(int j=1;j<mid;j++){float t=j/(float)mid;float r=mixf(ra,rb,t);PR(r*cosf(ph)/ra,t+r*sinf(ph)/L,cosf(ph),sinf(ph));}
     for(int j=0;j<=e;j++){float a=ph+(PI/2-ph)*j/e;float c=j==e?0:cosf(a);PR(c*rb/ra,1+sinf(a)*rb/L,c,sinf(a));}
     int b=nv;lathe(id,Y,X,Z,n,pr,m,0);for(int i=b;i<nv;i++){vt[i].n[1]*=L/ra;}break;}
-  case CYL:{float h=q->p[0],r=q->p[3],R=fmaxf(q->p[1],q->p[2])+r,r1=q->p[1],r2=q->p[2];int n=seg(R);float sl=(r1-r2)/(2*h),nl=1/sqrtf(1+sl*sl),b=r*.70711f;int mid=fine?(int)ceilf(2*h/CELL):1;
+  case CYL:{float h=q->p[0],r=q->p[3],R=fmaxf(q->p[1],q->p[2])+r,r1=q->p[1],r2=q->p[2];int n=seg(R);float sl=(r1-r2)/(2*h),nl=1/sqrtf(1+sl*sl),b=r*.70711f;int mid=fine?(int)ceilf(2*h/CELL):(int)ceilf(2*h/7);
     PR(0,-1-r/h,0,-1);PR(r1/R,-1-r/h,0,-1);if(r>.05f)PR((r1+b)/R,-1-b/h,.70711f,-.70711f);for(int j=0;j<=mid;j++){float t=j/(float)mid;PR((mixf(r1,r2,t)+r)/R,-1+2*t,nl,sl*nl);}if(r>.05f)PR((r2+b)/R,1+b/h,.70711f,.70711f);PR(r2/R,1+r/h,0,1);PR(0,1+r/h,0,1);
     int k=nv;lathe(id,Y,X,Z,n,pr,m,0);for(int i=k;i<nv;i++){vt[i].n[1]*=h/R;}break;}
   case TORUS:{float R=q->p[0],r=q->p[1],sq=q->p[2]>0?1/sqrtf(q->p[2]):1;int n=seg(R+r),k=seg(r*fmaxf(1,sq));if(n<10)n=10;if(k>12)k=12;float a0=0,a1=TAU;int open=0;if(q->ncut){int g=-1,N=240,on[240],any=0;for(int i=0;i<N;i++){float a=(i+.5f)*TAU/N;on[i]=q->cn[0].x*R*sinf(a)+q->cn[0].z*R*cosf(a)<q->cd[0];any+=on[i];}for(int i=0;i<N;i++)if(on[i]&&!on[(i+N-1)%N])g=i;if(g>=0){a0=g*TAU/N;a1=a0+any*TAU/N;open=1;n=(int)ceilf(n*any/(float)N)+1;}}
@@ -101,7 +101,7 @@ static void cutUp(int id,const Prim*q,int fine){tol=mats[q->mat].emis>.4f?.05f:q
     for(int i=0;i<n;i++)for(int j=0;j<k;j++){int a=b+i*(k+1)+j;quad(a,a+1,a+k+2,a+k+1);}
     if(open)for(int s=0;s<2;s++){float a=s?a1:a0,sa=sinf(a),ca=cosf(a),dr=s?1:-1;V nn=v3(ca*dr,0,-sa*dr);int c0=addv(id,sa,0,ca,0,nn),c1=nv;for(int j=0;j<=k;j++){float c=j*TAU/k;addv(id,sa*(R+r*cosf(c))/R,r*sq*sinf(c)/R,ca*(R+r*cosf(c))/R,0,nn);}for(int j=0;j<k;j++)tri(c0,c1+j,c1+j+1);}break;}
   case BOX:{V h=q->a;float r=fminf(q->p[0],fminf(h.x,fminf(h.y,h.z))*.98f);int tap=q->p[1]>0||q->p[2]>0;
-    for(int f=0;f<6;f++){int A=f/2,B=(A+1)%3,C=(A+2)%3;float sg=f&1?1:-1;float H[3]={h.x,h.y,h.z};float gb[40],gc[40];int nb=0,nc=0;float cell=q->na>0?fminf(1.7f,.75f/q->nf):fine?CELL:tap&&(B==1||C==1)?99:99;
+    for(int f=0;f<6;f++){int A=f/2,B=(A+1)%3,C=(A+2)%3;float sg=f&1?1:-1;float H[3]={h.x,h.y,h.z};float gb[40],gc[40];int nb=0,nc=0;float cell=q->na>0?fminf(1.7f,.75f/q->nf):fine?CELL:4.6f;
       for(int w=0;w<2;w++){int D=w?C:B;float*g=w?gc:gb;int k=0;float in=H[D]-r;g[k++]=-H[D];int s=(int)ceilf(2*in/cell);if(s<1)s=1;if(s>36)s=36;if(in>1e-3f)for(int i=0;i<=s;i++)g[k++]=-in+2*in*i/s;else g[k++]=0;g[k++]=H[D];if(w)nc=k;else nb=k;}
       int b=nv;for(int i=0;i<nb;i++)for(int j=0;j<nc;j++){float c[3];c[A]=sg*H[A];c[B]=gb[i];c[C]=gc[j];float in[3],d[3],L=0;for(int e=0;e<3;e++){in[e]=cl(c[e],-(H[e]-r),H[e]-r);d[e]=c[e]-in[e];L+=d[e]*d[e];}L=sqrtf(L);if(L<1e-6f){d[A]=sg;L=1;}for(int e=0;e<3;e++){d[e]/=L;c[e]=in[e]+d[e]*r;}
         float sx=1,sz=1;if(tap){float t=sat((c[1]/h.y+1)*.5f),s=mixf(q->p[2],q->p[1],t);sx=s;sz=mixf(1,s,.6f);}/* rounding stays round when the box is tapered */float px=(in[0]*0+(tap?cl(c[0]/h.x*(h.x*sx),-h.x*sx,h.x*sx):c[0])),pz=tap?cl(c[2]/h.z*(h.z*sz),-h.z*sz,h.z*sz):c[2];
@@ -191,7 +191,7 @@ int main(int argc,char**argv){
       else if(q->type==BEZ||(q->type==CAP&&q->pat==6)){V ax=nrm(q->type==BEZ?sub(q->d,q->a):sub(q->b,q->a));V e=sub(o->w,q->a);V r=sub(e,mul(ax,dot(e,ax)));if(q->type==BEZ&&q->pat!=6){c[0]=o->p[0];c[1]=o->p[3];c[2]=o->p[2];}else{c[0]=r.x;c[1]=r.z;c[2]=o->p[3];}}
       else if(q->type==BLADE&&q->pat==15){c[0]=l.y/q->p[0];c[1]=l.x/q->p[1];c[2]=0;}
       else{c[0]=l.x;c[1]=l.y;c[2]=l.z;}
-      /* how open the spot is */aoL.n=0;for(int j=0;j<np;j++)if(len(sub(P[j].bc,o->w))<P[j].br+P[j].k*.5f+10)aoL.id[aoL.n++]=j;float ao=0,sc=1;for(int e=0;e<5;e++){float hh=.9f+e*2.f;float dd=field(&aoL,add(o->w,mul(o->wn,hh)),0);ao+=fmaxf(hh-dd,0)*sc;sc*=.62f;}o->ao=cl(1-ao*.16f,.12f,1);
+      /* how open the spot is */aoL.n=0;for(int j=0;j<np;j++)if(len(sub(P[j].bc,o->w))<P[j].br+P[j].k*.5f+10)aoL.id[aoL.n++]=j;float ao=0,sc=1;for(int e=0;e<5;e++){float hh=.9f+e*2.f;float dd=field(&aoL,add(o->w,mul(o->wn,hh)),0);ao+=fmaxf(hh-dd,0)*sc;sc*=.62f;}o->ao=cl(1-ao*.16f,.12f,1);if(q->type==SHEET||q->type==SKIRT)o->ao=.34f+.66f*o->ao;   /* wide cloth has few corners: a deep shadow there would look like a stain */
       float m=fmaxf(fabsf(o->n[0]),fmaxf(fabsf(o->n[1]),fabsf(o->n[2])));if(m>1e-9f)for(int e=0;e<3;e++)o->n[e]/=m;}
     /* facing: corner order follows the outward normal */
     for(int t=i0;t<ni;t+=3){Vert*a=&vt[ix[t]],*b=&vt[ix[t+1]],*c=&vt[ix[t+2]];V g=cross(sub(b->w,a->w),sub(c->w,a->w));if(dot(g,add(a->wn,add(b->wn,c->wn)))<0){int s=ix[t+1];ix[t+1]=ix[t+2];ix[t+2]=s;}}
@@ -216,7 +216,7 @@ int main(int argc,char**argv){
   for(int c=0;c<nc;c++){w32(f,cid[c]);w32(f,cn_[c]);w32(f,cl__[c]);}
   for(int i=0;i<nmat;i++){Mat*a=&mats[i];fwrite(a->c,1,TONES*3,f);fwrite(a->ink,1,3,f);fputc(0,f);float v[8]={a->spec,a->shin,a->rim,a->emis,a->wrap,a->lift,a->shf,(float)a->tex};wf(f,v,8);}
   for(int i=0;i<nu;i++){Prim*q=&U[i];w32(f,q->type);w32(f,q->mat);w32(f,q->grp);w32(f,q->pat);wf(f,q->pp,8);float g[8]={0};
-    if(q->type==SKIRT){g[0]=q->p[4];g[1]=q->p[5];g[2]=q->p[8];g[3]=0;}if(q->type==SHEET){g[0]=q->p[3];g[1]=q->p[4];g[2]=q->p[5];g[3]=q->p[6];}if(q->type==BRIM){g[0]=q->p[2];g[1]=q->p[3];g[2]=q->p[4];g[3]=q->p[6];}g[4]=q->type==SKIRT||q->type==SHEET||q->type==BEZ?len(sub(q->d,q->a)):0;g[5]=q->type==SKIRT?(q->p[0]+q->p[1])*.5f:q->p[0];g[6]=q->type==SKIRT?(q->p[2]+q->p[3])*.5f:q->k;wf(f,g,8);wf(f,flex[i],3);}
+    if(q->type==SKIRT){g[0]=q->p[4];g[1]=q->p[5];g[2]=q->p[8];g[3]=0;}if(q->type==SHEET){g[0]=q->p[3];g[1]=q->p[4];g[2]=q->p[5];g[3]=q->p[6];}if(q->type==BRIM){g[0]=q->p[2];g[1]=q->p[3];g[2]=q->p[4];g[3]=q->p[6];}g[4]=q->type==SKIRT||q->type==SHEET||q->type==BEZ?len(sub(q->d,q->a)):0;g[5]=q->type==SKIRT?(q->p[0]+q->p[1])*.5f:q->p[0];g[6]=q->type==SKIRT?(q->p[2]+q->p[3])*.5f:q->k;g[7]=q->back;wf(f,g,8);wf(f,flex[i],3);}
   for(int k=0;k<nk;k++){for(int i=0;i<nu;i++)wf(f,dyn[k][i],DY);wf(f,&key[k].tip.x,3);for(int s=0;s<4;s++){Face*q=&key[k].f[s];float v[15]={q->ex,q->ey,q->ew,q->eh,q->iris,q->white,q->lash,q->brow,q->mouth,q->blush,q->style,q->look,q->browTilt,q->mouthW,q->open};wf(f,v,15);float n_=q->nose;wf(f,&n_,1);}}
   for(int v=0;v<m;v++){wf(f,o[v].p,4);wf(f,o[v].n,3);wf(f,o[v].pc,3);wf(f,&o[v].ao,1);w32(f,o[v].prim);}
   fwrite(ix,4,ni,f);fclose(f);return 0;}

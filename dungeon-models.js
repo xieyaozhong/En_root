@@ -80,7 +80,7 @@
   const image = key => { const e = entry(key); if (e.state === 'idle') load(key); return e.state === 'ready' ? e.image : null; };
   function status(key) { const e = store.get(key); return e ? e.state : 'idle'; }
   /** Whether this character is drawn live; its baked picture is then never fetched. */
-  const alive = id => !!(enabled && Live && Live.on && Live.has(id));
+  const alive = id => !!(enabled && Live && Live.on && Live.has(id) && !Live.failed(id));
   function whenReady(keys) {
     return Promise.all(keys.filter(Boolean).map(key => new Promise(done => {
       if (alive(key)) { Live.whenReady([key]).then(ok => { if (!ok[0]) load(key, true); done(ok[0]); }); return; }
@@ -241,7 +241,7 @@
    * Living models: the same poses, but at any moment and from any side
    * ---------------------------------------------------------------- */
   // Seconds for one breath, wingbeat or turn while standing.
-  const BREATH = { slime: 1.5, mushroom: 1.7, golem: 2.9, stardust: 4.6, astrolabe: 6, moth: 0.95, raven: 0.95, starling: 0.9, 'boss-thorn': 3.2, 'boss-prism': 2.6, 'boss-astral': 3.2 };
+  const BREATH = { slime: 1.5, mushroom: 1.7, golem: 2.9, stardust: 4.6, astrolabe: 6, moth: 0.95, raven: 0.95, starling: 0.9, 'boss-thorn': 3.2, 'boss-prism': 3.4, 'boss-astral': 3.2 };
   const EASE = { idle: 0.2, walk: 0.16, run: 0.14, chant: 0.16, cast: 0.05, atk: 0.09, dash: 0.05, hurt: 0.05, fall: 0.1 };
   // A blow lands the instant a word is finished, so the wind-up flashes past and the strike holds.
   const PACE = { cast: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.28, 0.34, 0.41, 0.5, 0.62, 0.74, 0.86, 0.97]], ally: [[0, 0.05, 0.12, 0.25, 0.43, 0.63, 0.82, 1], [0.2, 0.29, 0.41, 0.5, 0.59, 0.71, 0.85, 0.97]] };
@@ -284,6 +284,37 @@
     else { const z = scale * A.scale / cell.k; c.imageSmoothingEnabled = true; c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, -cell.ox * z, -cell.oy * z, cell.w * z, cell.h * z); }
     c.restore(); return true;
   }
+  /* ---------------------------------------------------------------- *
+   * Living figures on the page: a traveller who talks to you, a spirit with a gift, a creature in the book
+   * ---------------------------------------------------------------- */
+  // [points to a unit, turn, what stands in the middle, frame] as in tools/forge/stills.py, which paints the still pictures
+  const TALL = [320, 400], WIDE = [440, 440];
+  const FIGURES = { lumina: [6.6, 20, 0, 66, TALL], merchant: [6.9, 22, 4, 50, TALL], healer: [6.2, 18, 2, 56, TALL], smith: [6.7, 18, 4, 46, TALL], cartographer: [6.4, 20, 4, 64, TALL], ferryman: [7, 20, 6, 58, TALL], lantern: [6.6, 20, 4, 54, TALL], echo: [6.6, 20, 4, 52, TALL], sentinel: [6.6, 20, 4, 62, TALL],
+    'patron-ignis': [7.26, 16, 0, 60, WIDE], 'patron-unda': [7.26, -14, 0, 58, WIDE], 'patron-lumen': [6.71, 14, 0, 60, WIDE], 'patron-umbra': [7.26, -16, 0, 60, WIDE], 'patron-astra': [7.15, 16, 0, 59, WIDE], 'patron-tempus': [6.6, -10, 0, 60, WIDE], 'patron-terra': [6.6, 12, 0, 62, WIDE], 'patron-vox': [7.26, 18, 0, 59, WIDE] };
+  const ACTS = { idle: 1, walk: 1, run: 1, chant: 1, atk: 1.15, cast: 0.9, hurt: 0.5, fall: 0.9 };
+  /** Fills `box` with a character that breathes, blinks and can be turned by hand. Returns its handle, or null where only pictures are possible. */
+  function figure(box, name, options) {
+    const o = options || {}, id = DATA.actors[name] || String(name).startsWith('patron-') ? name : resolve(name, o.boss); if (!box || !id || !alive(id)) return null;
+    const view = FIGURES[o.view || name], frame = o.frame || (view ? view[4] : TALL), cv = document.createElement('canvas'), c = cv.getContext('2d'), mem = {}, me = { yaw: (o.yaw === undefined ? (view ? view[1] : 26) : o.yaw) * Math.PI / 180, spin: 0, clip: 'idle', since: 0, held: false, play };
+    let was = 0, seed = (id.length * 0.37) % 1, mix = 0, fresh = false, fit = 0, mid = 0;
+    function play(clip) { me.clip = clip; me.since = -1; fresh = true; mix = 1; }
+    const step = ms => {
+      if (!box.isConnected) return; requestAnimationFrame(step); const now = ms / 1000, dt = Math.min(0.05, now - was); was = now; const A = Live.model(id); if (!Live.on) { cv.remove(); box.classList.remove('live'); return; } if (!A || document.hidden) return;
+      const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; const dpr = Math.min(o.fine || 2, root.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      if (me.since < 0) me.since = now; mix = Math.max(0, mix - dt / 0.22); if (!me.held) { me.yaw += me.spin * dt; me.spin *= Math.exp(-dt * 2.4); if (o.turn && Math.abs(me.spin) < o.turn) me.spin = o.turn * Math.sign(me.spin || 1); }
+      let name_ = A.clips[me.clip] ? me.clip : me.clip === 'atk' && A.clips.cast ? 'cast' : 'idle'; const loop = A.clips[name_].loop, len = ACTS[name_] || 1; let t = loop ? (now - me.since) / (name_ === 'idle' ? BREATH[id] || 2.6 : FLYERS.has(id) ? 0.8 : name_ === 'walk' ? 0.95 : 0.7) + (name_ === 'idle' ? seed : 0) : (now - me.since) / len;
+      if (!loop && t > 1.02) { if (name_ === 'fall') { if (t > 2.4) { play('idle'); name_ = 'idle'; } } else { play('idle'); name_ = 'idle'; t = seed; } }
+      const eye = (now + seed * 11) % 3.7, gust = Math.sin(now * 1.1 + seed * 5) * 0.9 + Math.sin(now * 2.3) * 0.4, look = { clip: name_, t, yaw: me.yaw + (o.still ? 0 : Math.sin(now * 0.55) * 0.05), pitch: (o.pitch === undefined ? 8 : o.pitch) * Math.PI / 180, mix: mix * mix * (3 - 2 * mix), fresh, sway: [gust, 0, Math.sin(now * 0.9) * 0.5], spin: clamp(-me.spin * 0.05, -0.4, 0.4), blink: name_ === 'idle' && eye < 0.12, talk: o.talk && now - (me.first || now) < o.talk ? 0.35 + 0.45 * Math.abs(Math.sin(now * 11)) : 0 }; fresh = false; if (!me.first) me.first = now;
+      let k, x, y; if (view && !o.whole) { k = view[0] * W / frame[0]; x = W / 2 - view[2] * k; y = H / 2 + view[3] * k; }
+      else { if (!fit) { const d = new Float32Array(A.N); let up = 40, wide = 20; for (const n of ['idle', 'walk', 'atk']) if (A.clips[n]) for (const q of [0, 0.25, 0.5, 0.75]) { Live.sample(A, n, q, d, 0); for (const a of [0, 0.8, 1.6, 2.4]) { const b = Live.bounds(A, d, 0, Math.cos(a), Math.sin(a), 1, 0); up = Math.max(up, b[2]); wide = Math.max(wide, b[1], -b[0]); } } fit = [up + 8, wide * 2 + 4]; } k = Math.min(H * 0.9 / fit[0], W * 1.16 / fit[1]); x = W / 2; y = Math.min(H * 0.94, H * 0.5 + fit[0] * k * 0.5); }
+      look.frame = [Math.ceil(x) + 2, Math.ceil(y) + 2, Math.ceil(W - x) + 2, Math.ceil(H - y) + 2]; const cell = Live.solo(mem, id, look, k, 2); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); if (!cell) return; if (o.whole) { const r = k * clamp(fit[1] * 0.3, 18, 40), g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(4,5,14,.62)'); g.addColorStop(1, 'rgba(4,5,14,0)'); c.save(); c.translate(x, y); c.scale(1, 0.34); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.restore(); } c.drawImage(Live.canvas, cell.x, cell.y, cell.w, cell.h, Math.round(x - cell.ox), Math.round(y - cell.oy), cell.w, cell.h); box.classList.add('live');
+    };
+    if (o.hand) { let px = 0; cv.style.touchAction = 'none'; cv.addEventListener('pointerdown', e => { me.held = true; box.classList.add('turned'); px = e.clientX; me.spin = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }); cv.addEventListener('pointermove', e => { if (!me.held) return; const d = e.clientX - px; px = e.clientX; me.yaw += d * 0.011; me.spin = clamp(d * 0.011 / 0.016, -9, 9); }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { me.held = false; }); }
+    box.append(cv); Live.whenReady([id]).then(ok => { if (ok[0]) requestAnimationFrame(step); else cv.remove(); }); return me;
+  }
+  /** Wakes every figure on a page that was just opened: elements with data-live="who". */
+  function enliven(page) { for (const e of page.querySelectorAll('[data-live]')) figure(e, e.dataset.live, { talk: e.dataset.talk ? +e.dataset.talk : 0 }); }
+
   /** How finely living models are drawn: 2, 1, or 0 for the baked pictures (fetched first, so nobody disappears). */
   let detailT = 0;
   function detail(fine) {
@@ -300,7 +331,7 @@
     const o = options || {}, id = resolve(name, o.boss);
     if (!enabled || !id || !pose || !DATA.actors[id]) return false;
     const scale = num(o.scale, 1) || 1, anim = pose.anim || (pose.anim = {});
-    if (alive(id)) { if (drawLive(c, id, pose, anim, scale, o)) return true; const first = still(id); return first ? drawStill(c, first, id, pose, anim, scale, o) : 'pending'; }
+    if (alive(id)) return drawLive(c, id, pose, anim, scale, o) || 'pending';
     const img = image(id);
     if (!img) { if (status(id) === 'error') return false; const first = still(id); return first ? drawStill(c, first, id, pose, anim, scale, o) : 'pending'; }
     const pick = o.pick || select(id, pose, anim, scale);
@@ -416,7 +447,7 @@
   function setEnabled(on) { enabled = !!on; try { if (on) root.localStorage.removeItem(PREF); else root.localStorage.setItem(PREF, 'off'); } catch (e) {} return enabled; }
 
   return Object.freeze({
-    data: DATA, resolve, select, draw, frame, detail, alive, version: DATA.v + '-' + (Live ? Live.data.v : '0'), live: Live || null, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
+    data: DATA, resolve, select, draw, frame, detail, alive, figure, enliven, figures: FIGURES, version: DATA.v + '-' + (Live ? Live.data.v : '0'), live: Live || null, snapshot, drawSnapshot, tip, top, prop, backdrop, preload, whenReady, status,
     portraitStyle, drawPortrait, hasPortrait, setEnabled,
     supports: (name, boss) => { const id = resolve(name, boss); return enabled && !!(id && DATA.actors[id]); },
     flying: name => FLYERS.has(String(name)) || FLYERS.has('boss-' + name),

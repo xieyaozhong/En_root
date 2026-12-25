@@ -19,7 +19,7 @@ for k in ['hall']+[f'room-{r}{p}' for r in range(4) for p in 'abc']+[f'stage-{b}
     if os.path.exists(p) and (not os.path.exists(o) or os.path.getmtime(o)<os.path.getmtime(p) or '-f' in sys.argv): raw(p).convert('RGB').save(o,quality=Q,method=4)
     if not os.path.exists(o): miss.append(k);continue
     im=Image.open(o).convert('RGB');b=io.BytesIO();im.resize((48,34),Image.BOX).save(b,'WEBP',quality=45,method=6);data['rooms'][k]='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
-if os.path.exists(f'{WORK}/portraits.png'):
+if os.path.exists(f'{WORK}/portraits.json'): data['portraits']=json.load(open(f'{WORK}/portraits.json'))   # painted by stills.py
     pj=json.load(open(f'{WORK}/portraits.json'));ids=sorted(pj,key=lambda k:pj[k][1]*8+pj[k][0]);Image.open(f'{WORK}/portraits.png').save(f'{D}/portraits.webp',lossless=True,quality=90,method=6);data['portraits']={'size':112,'cols':8,'ids':ids}
 # The hero's first idle frame per direction travels inside the data file, so nobody stares at an empty floor while the atlas downloads.
 data['stills']={}
