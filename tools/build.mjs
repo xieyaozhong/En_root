@@ -2,6 +2,7 @@
 /* Gathers 《符文地牢》 out of the site into a folder of its own.
  *
  *   node tools/build.mjs app     app/www      the phone app: first land free, one purchase opens the rest
+ *   node tools/build.mjs judge   app/www      a contest APK: the phone shell, everything open, nothing to buy
  *   node tools/build.mjs full    dist/full    a paid download (itch.io, a desktop wrapper): everything open
  *
  * Nothing is minified or rewritten: the same files the site runs, minus the site, plus the bridge to the phone.
@@ -10,8 +11,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), edition = process.argv[2] || 'app', out = resolve(root, process.argv[3] || (edition === 'app' ? 'app/www' : 'dist/' + edition));
-if (!['app', 'full'].includes(edition)) { console.error('usage: node tools/build.mjs app|full [folder]'); process.exit(1); }
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), edition = process.argv[2] || 'app', phone = edition === 'app' || edition === 'judge', out = resolve(root, process.argv[3] || (phone ? 'app/www' : 'dist/' + edition));
+if (!['app', 'judge', 'full'].includes(edition)) { console.error('usage: node tools/build.mjs app|judge|full [folder]'); process.exit(1); }
 const PLUGINS = ['App', 'Haptics', 'NativePurchases', 'Preferences', 'SplashScreen', 'TextToSpeech'];
 
 let html = readFileSync(join(root, 'dungeon.html'), 'utf8');
@@ -23,7 +24,7 @@ copy('assets/dungeon');
 
 // One page, its own edition, no site around it, and no cache to outwit.
 html = html.replace(/data-edition="web"/, `data-edition="${edition}"`).replace(/\?v=[\w-]+/g, '').replace(/^.*(?:rel="manifest"|rel="apple-touch-icon"|dungeon-offline\.js).*\n/gm, '');
-if (edition === 'app') {
+if (phone) {
   const core = [join(root, 'app/node_modules/@capacitor/core/dist/capacitor.js'), join(root, 'node_modules/@capacitor/core/dist/capacitor.js')].find(existsSync);
   if (!core) { console.error('Run `npm ci` in app/ first: @capacitor/core is missing.'); process.exit(1); }
   cpSync(core, join(out, 'capacitor.js')); writeFileSync(join(out, 'app-bridge.js'), `/* Names the native parts the game may use; see dungeon-edition.js. */\nfor (const name of ${JSON.stringify(PLUGINS)}) if (window.Capacitor && !window.Capacitor.Plugins[name]) window.Capacitor.registerPlugin(name);\n`);

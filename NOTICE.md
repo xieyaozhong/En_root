@@ -92,3 +92,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 The order in which new words appear follows word frequencies consulted in ECDICT (https://github.com/skywind3000/ECDICT, MIT License); none of its text is included.
 
 Everything the game bundles is listed again in `assets/dungeon/licenses.txt`, which its About page shows.
+
+The About page also names the CC BY-SA 4.0 TOEIC dataset used by the EnRoot practice site, even though the dungeon word list itself is written for this game.

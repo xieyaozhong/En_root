@@ -26,8 +26,10 @@ App 會在瀏覽器端載入並合併：
 
 公開資料集含 11,154 個 English–Traditional Chinese TOEIC 情境詞條，本 App 會先依 star rating（TOEIC 重要度）排序，再取核心 10,000 筆作為主要練習池，抽題時也會再次依重要度加權。
 
-資料集授權：CC BY-SA 4.0  
-資料集頁面：https://huggingface.co/datasets/kknono668/toeic-vocab-tw
+資料集授權：創用 CC 姓名標示－相同方式分享 4.0（CC BY-SA 4.0）  
+授權全文：https://creativecommons.org/licenses/by-sa/4.0/  
+資料集頁面：https://huggingface.co/datasets/kknono668/toeic-vocab-tw  
+使用時請保留作者 kknono668、來源連結與授權名稱；若改作此資料集，須以相同方式分享。遊戲內分級單字見下方〈符文地牢〉，其 KK 音標另依 CMUdict 條款。
 
 > TOEIC 為 Educational Testing Service (ETS) 的註冊商標。本專案不是 ETS 官方產品，也未受 ETS 贊助或背書。
 
@@ -166,7 +168,10 @@ TOEIC 與 TOEFL 並沒有一份官方固定的「滿分單字表」。EnRoot 因
 | --- | --- | --- |
 | `web` | 這個網站 | 全部開放，用「單字練習」抽到的卡入場 |
 | `app` | iOS、Android（見 [`app/`](app/README.md)） | 第一片大地免費，一次購買解鎖全部；字卡用選的，打倒首領會得到新卡 |
+| `judge` | 比賽評審用 Android APK | 與手機版同一套外殼，全部開放、不必購買：`node tools/build.mjs judge`。上架版仍用 `app` |
 | `full` | itch.io、Steam 等付費下載 | 全部開放：`node tools/build.mjs full` |
+
+巴哈姆特 2027 ACG 創作大賽・遊戲組的交件步驟見 [`BAHAMUT_SUBMISSION.md`](BAHAMUT_SUBMISSION.md)。
 
 隱私權政策 `privacy.html`、支援頁 `support.html`。
 
