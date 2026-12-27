@@ -3,8 +3,9 @@
  *   web    the site: whole and free, entered with cards won on the practice page
  *   app    the phone app: the first land is free, one purchase opens the rest for good
  *   full   a paid download: everything open, nothing to buy
+ *   judge  a contest APK: the phone shell, everything open, nothing to buy
  *
- * `data-edition` on <html> says which; tools/build.mjs sets it. The two standalone editions bring their own card
+ * `data-edition` on <html> says which; tools/build.mjs sets it. The standalone editions bring their own card
  * collection: a signature card is chosen, never spent, and every guardian that falls gives a new one.
  * On a phone this file also reaches the parts a web page cannot: the store, haptics, the back button and a second copy
  * of the save that the system will not clear away.
@@ -13,7 +14,7 @@
   'use strict';
   const PRODUCT = 'wordrelic.full', FREE_WORDS = 200, KEY = 'enroot_app_v1', OWNED = 'enroot_unlock_v1', VAULT = 'wordrelic-vault', SITE = 'https://xieyaozhong.github.io/En_root/';
   const STARTERS = ['predict', 'portable', 'erupt'], CHANCE = { N: 5, R: 5, SR: 4, SSR: 2, UR: 1 };
-  const root = document.documentElement, asked = /[?&]debug=1/.test(location.search) && (location.search.match(/[?&]edition=(web|app|full)/) || [])[1], id = asked || (['app', 'full'].includes(root.dataset.edition) ? root.dataset.edition : 'web');
+  const root = document.documentElement, asked = /[?&]debug=1/.test(location.search) && (location.search.match(/[?&]edition=(web|app|full|judge)/) || [])[1], id = asked || (['app', 'full', 'judge'].includes(root.dataset.edition) ? root.dataset.edition : 'web');
   root.dataset.edition = id;
   const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
   const native = () => !!(global.Capacitor && global.Capacitor.isNativePlatform && global.Capacitor.isNativePlatform());

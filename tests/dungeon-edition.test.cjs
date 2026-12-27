@@ -16,7 +16,9 @@ const PAID = { productIdentifier: 'wordrelic.full', purchaseState: '1' }, shop =
 (async () => {
   const web = await copy('web'); assert.equal(web.E.standalone, false); assert.ok(web.E.open()); assert.equal(web.E.words(), 0); for (const r of [0, 1, 2, 3]) assert.ok(web.E.land(r), 'the site is whole and free');
   const full = await copy('full'); assert.ok(full.E.standalone && full.E.open()); assert.equal(full.E.words(), 0);
+  const judge = await copy('judge', shop()); assert.equal(judge.E.id, 'judge'); assert.ok(judge.E.standalone && judge.E.open()); assert.equal(judge.E.words(), 0); for (const r of [0, 1, 2, 3]) assert.ok(judge.E.land(r), 'the contest APK is whole'); assert.equal(judge.E.owned, false, 'judges never need a purchase');
   assert.equal((await copy('web', null, {}, '?edition=app')).E.id, 'web', 'the address bar changes nothing without debug');
+  assert.equal((await copy('web', null, {}, '?debug=1&edition=judge')).E.id, 'judge');
 
   // The app before buying: the first land and nothing else. The lock is met at the door out of it, never earlier.
   const app = await copy('app', shop()); assert.equal(app.E.open(), false); assert.equal(app.E.words(), 200); assert.equal(app.E.price, 'NT$150'); assert.deepEqual([0, 1, 2, 3].map(app.E.land), [true, false, false, false]);
@@ -46,5 +48,8 @@ const PAID = { productIdentifier: 'wordrelic.full', purchaseState: '1' }, shop =
 
   // What the stores ask for: a way to restore, no other way to pay, and no link out of the app that sells something.
   const study = read('dungeon-study.js'); assert.ok(study.includes('恢復購買') && study.includes('隱私權政策')); assert.ok(!/stripe|paypal|gumroad|ko-fi/i.test(study + read('dungeon-play.js') + read('dungeon-hall.js')));
-  console.log(`PASS edition: site, app and download; six free rooms, one lock; bought, pending, cancelled, refunded, restored, offline; ${all} cards.`);
+  assert.ok(study.includes('CC BY-SA 4.0') && study.includes("Edition.id === 'judge'") && study.includes('完整開放，無需購買'), 'About names the contest APK and the CC BY-SA dataset');
+  const legal = read('assets/dungeon/licenses.txt'); assert.ok(legal.includes('CC BY-SA 4.0') && legal.includes('kknono668') && legal.includes('CMU Pronouncing Dictionary'));
+  assert.match(read('tools/build.mjs'), /edition === 'judge'/); assert.match(read('app/package.json'), /"build:judge"/);
+  console.log(`PASS edition: site, app, download and judge; six free rooms, one lock; bought, pending, cancelled, refunded, restored, offline; ${all} cards.`);
 })().catch(e => { console.error(e); process.exit(1); });

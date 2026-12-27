@@ -9,6 +9,10 @@ on:
         description: 開啟試玩（在模擬器裡打開 App 並拍照）
         type: boolean
         default: false
+      judge_build:
+        description: 評審版（全部開放的 Android APK，給比賽評審安裝；不影響上架版）
+        type: boolean
+        default: false
   push:
     paths: ['app/**', 'tools/build.mjs', '.github/workflows/app.yml']
 permissions:
@@ -29,22 +33,24 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci --no-audit --no-fund
         working-directory: app
-      - run: npm run build
+      - run: npm run ${{ inputs.judge_build && 'build:judge' || 'build' }}
         working-directory: app
       - if: inputs.look
         run: python3 look/look.py drive
         working-directory: app
       - run: npx cap sync android
         working-directory: app
-      - run: chmod +x gradlew && ./gradlew assembleDebug ${{ inputs.look && ' ' || 'bundleRelease' }} --no-daemon --stacktrace
+      - run: chmod +x gradlew && ./gradlew assembleDebug ${{ (inputs.look || inputs.judge_build) && '' || 'bundleRelease' }} --no-daemon --stacktrace
         working-directory: app/android
+      - if: ${{ inputs.judge_build && !inputs.look }}
+        run: cp app/android/app/build/outputs/apk/debug/app-debug.apk app/android/app/build/outputs/apk/debug/rune-dungeon-judge.apk
       - if: ${{ !inputs.look }}
         uses: actions/upload-artifact@v4
         with:
-          name: word-relic-android
+          name: ${{ inputs.judge_build && 'word-relic-android-judge' || 'word-relic-android' }}
           path: |
             app/android/app/build/outputs/apk/debug/app-debug.apk
-            app/android/app/build/outputs/bundle/release/app-release.aab
+            ${{ inputs.judge_build && 'app/android/app/build/outputs/apk/debug/rune-dungeon-judge.apk' || 'app/android/app/build/outputs/bundle/release/app-release.aab' }}
           retention-days: 7
       - name: 在模擬器裡打開
         if: inputs.look

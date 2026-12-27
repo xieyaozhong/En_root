@@ -1,0 +1,46 @@
+# 做出給比賽評審安裝的《符文地牢》Android APK：全部大地、首領與單字開放，不必購買。
+# 只在 GitHub 的 Actions 頁手動執行。跑完在頁面最下方下載 word-relic-android-judge。
+# 上架用的「上架版」與平常的「手機版」仍走原本的試玩鎖定，不會被這條流程改到。
+name: 評審版
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: judge-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    name: Android 評審 APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci --no-audit --no-fund && npm run build:judge && npx cap sync android
+        working-directory: app
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+        working-directory: app/android
+      - name: 確認可裝在 Android 12
+        working-directory: app/android
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          AAPT=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
+          "$AAPT" dump badging "$APK" | tee /tmp/judge-badging.txt
+          grep -q "package: name='io.github.xieyaozhong.wordrelic'" /tmp/judge-badging.txt
+          grep -Eq "sdkVersion:'([1-9]|[12][0-9]|3[01])'" /tmp/judge-badging.txt
+          grep -Eq "targetSdkVersion:'(3[1-9]|[4-9][0-9])'" /tmp/judge-badging.txt
+          grep -q "launchable-activity: name='io.github.xieyaozhong.wordrelic.MainActivity'" /tmp/judge-badging.txt
+          grep -q 'data-edition="judge"' app/src/main/assets/public/index.html
+          cp "$APK" app/build/outputs/apk/debug/rune-dungeon-judge.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: word-relic-android-judge
+          path: |
+            app/android/app/build/outputs/apk/debug/rune-dungeon-judge.apk
+            app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

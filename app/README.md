@@ -11,7 +11,8 @@
 
 手邊沒有電腦也能做，都在 GitHub 的 **Actions** 頁按 Run workflow：
 
-- **手機版**：編譯兩個 App。跑完在頁面最下方下載 `word-relic-android`，裡面的 `app-debug.apk` 可以直接裝到 Android 手機試玩。勾選「開啟試玩」時，會在模擬的 iPhone 和 Android 手機裡打開 App，自己玩一小段（`look/drive.js`），並把畫面印在紀錄裡。
+- **手機版**：編譯兩個 App。跑完在頁面最下方下載 `word-relic-android`，裡面的 `app-debug.apk` 可以直接裝到 Android 手機試玩。勾選「開啟試玩」時，會在模擬的 iPhone 和 Android 手機裡打開 App，自己玩一小段（`look/drive.js`），並把畫面印在紀錄裡。勾選「評審版」時，改做出全部開放的 APK，下載名稱是 `word-relic-android-judge`。
+- **評審版**：只做比賽評審用的 Android APK（全部開放、不必購買）。跑完下載 `word-relic-android-judge`。上架鎖定不受影響。
 - **上架版**：做出可以上傳到商店的檔案。需要先放好金鑰，見下面。
 
 ## 付費內容
@@ -19,6 +20,7 @@
 - 商品代號 `wordrelic.full`，種類是「一次性、非消耗型」。兩家商店後台都要建立同名商品，價格在後台決定，遊戲會自動顯示。
 - 沒買：第一片大地全部可玩（含那一區的首領），每級開放最常用的 200 字。買了：全部開放，且同一趟冒險可以直接接著走。
 - 判斷是否購買的程式在 `dungeon-edition.js`。
+- 比賽評審請用評審版 APK（`npm run build:judge`），四片大地與全部單字一開始就開放。商店上架仍用 `npm run build`，維持試玩鎖定。
 
 ## 上傳到商店
 

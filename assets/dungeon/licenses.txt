@@ -1,3 +1,31 @@
+《符文地牢》／Word Relic 素材與授權
+角色、場景、音樂與遊戲內中文解釋為本作自製。
+
+網站詞庫（EnRoot 單字練習，執行時載入）
+完整 TOEIC 單字庫（English–Traditional Chinese）
+作者／發布者：kknono668
+來源：https://huggingface.co/datasets/kknono668/toeic-vocab-tw
+授權：Creative Commons Attribution-ShareAlike 4.0 International（CC BY-SA 4.0）
+授權全文：https://creativecommons.org/licenses/by-sa/4.0/
+本資料集不改以 MIT 重新授權，原 CC BY-SA 4.0 條款繼續適用。
+遊戲內分級單字與中文解釋為本作撰寫，未收錄該資料集原文。
+
+TOEIC 為 Educational Testing Service（ETS）的註冊商標。本專案不是 ETS 官方產品，也未受 ETS 贊助或背書。
+
+進階考試詞庫
+wordtyper-vocabularies — https://github.com/grhliu/wordtyper-vocabularies — MIT License
+資料基礎：ECDICT 衍生考試詞表
+
+字根地圖
+WithEnglishWeCan/generated-english-roots-list — MIT License
+
+中文字根解釋
+OpenCC STCharacters — Apache License 2.0（https://github.com/BYVoid/OpenCC）
+
+單字出現順序
+參考 ECDICT 詞頻（https://github.com/skywind3000/ECDICT，MIT License）；未收錄其釋義原文。
+
+-----------------------------------------------------------
 字型 Typefaces
 SIL Open Font License 1.1
 
@@ -132,6 +160,13 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
+創用 CC 姓名標示－相同方式分享 4.0 國際（CC BY-SA 4.0）
+完整條款：https://creativecommons.org/licenses/by-sa/4.0/legalcode.zh-hant
+您必須：
+- 姓名標示 — 您必須給予適當表彰、提供指向本授權條款的連結，以及指出是否進行變更。
+- 相同方式分享 — 若您重混、轉換本素材、或依本素材建立新素材，您必須以與原素材相同的授權條款散布您的貢獻。
+
+-----------------------------------------------------------
 手機版使用的程式 Used by the phone app only
 Capacitor and its official plugins — Copyright 2017-present Drifty Co. — MIT License (https://github.com/ionic-team/capacitor)
 @capacitor-community/text-to-speech — Copyright Robin Genz — MIT License (https://github.com/capacitor-community/text-to-speech)
